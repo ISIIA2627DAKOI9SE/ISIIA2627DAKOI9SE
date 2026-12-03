@@ -30,6 +30,13 @@ public class LineaReserva
     [Precision(10, 2)]
     public decimal PrecioSubtotal { get; set; }
 
+    // Las reservas anteriores a la captura de tarifas no tienen estos valores.
+    [Precision(10, 2)]
+    public decimal? PrecioKilovatioHoraAplicado { get; set; }
+
+    [Precision(10, 2)]
+    public decimal? PrecioReservaAplicado { get; set; }
+
     public int ReservaImpresoraId { get; set; }
     public ReservaImpresora ReservaImpresora { get; set; } = null!;
 

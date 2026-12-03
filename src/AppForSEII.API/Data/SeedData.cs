@@ -266,6 +266,8 @@ namespace AppForSEII.API.Data
                 TiempoReserva.DosHoras,
                 importe);
 
+            lineaReserva.PrecioKilovatioHoraAplicado = impresora.PrecioKilovatioHora;
+            lineaReserva.PrecioReservaAplicado = impresora.PrecioReserva;
             lineaReserva.Impresora3DId = impresora.Id;
             lineaReserva.Impresora3D = impresora;
             lineaReserva.ReservaImpresora = reserva;

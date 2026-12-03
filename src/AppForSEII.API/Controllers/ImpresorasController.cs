@@ -26,11 +26,17 @@ public class ImpresorasController : ControllerBase
         string? nombre = null,
         TipoImpresora? tipo = null)
     {
+        var nombreNormalizado = nombre?.Trim().ToLowerInvariant();
+        var consulta = _context.Impresora3Ds.AsQueryable();
+        if (!string.IsNullOrEmpty(nombreNormalizado))
+        {
+            consulta = consulta.Where(impresora =>
+                impresora.Nombre.ToLower().Contains(nombreNormalizado));
+        }
+
         IList<ImpresoraParaReservaDTO> impresoras =
-            await _context.Impresora3Ds
-                .Where(impresora =>
-                    (nombre == null || impresora.Nombre.Contains(nombre))
-                    && (tipo == null || impresora.Tipo == tipo))
+            await consulta
+                .Where(impresora => tipo == null || impresora.Tipo == tipo)
                 .OrderBy(impresora => impresora.Nombre)
                 .Select(impresora => new ImpresoraParaReservaDTO(
                     impresora.Id,

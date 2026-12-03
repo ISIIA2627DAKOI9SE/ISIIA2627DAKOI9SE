@@ -91,6 +91,20 @@ namespace AppForSEII.UT.ImpresorasController_test
                     new List<ImpresoraParaReservaDTO> { prusa }
                 },
 
+                new object?[]
+                {
+                    "  prUSA  ",
+                    TipoImpresora.Filamento,
+                    new List<ImpresoraParaReservaDTO> { prusa }
+                },
+
+                new object?[]
+                {
+                    "   ",
+                    TipoImpresora.Resina,
+                    new List<ImpresoraParaReservaDTO> { elegoo }
+                },
+
                 // Tipo con varias coincidencias, ordenadas por nombre.
                 new object?[]
                 {

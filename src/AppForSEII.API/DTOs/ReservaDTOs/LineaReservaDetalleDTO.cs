@@ -14,8 +14,8 @@ public class LineaReservaDetalleDTO
         string modelo,
         TipoImpresora tipo,
         string descripcion,
-        decimal precioKilovatioHora,
-        decimal precioReserva,
+        decimal? precioKilovatioHora,
+        decimal? precioReserva,
         TiempoReserva tiempoReserva,
         decimal precioSubtotal)
     {
@@ -40,9 +40,9 @@ public class LineaReservaDetalleDTO
 
     public string Descripcion { get; set; } = string.Empty;
 
-    public decimal PrecioKilovatioHora { get; set; }
+    public decimal? PrecioKilovatioHora { get; set; }
 
-    public decimal PrecioReserva { get; set; }
+    public decimal? PrecioReserva { get; set; }
 
     public TiempoReserva TiempoReserva { get; set; }
 
