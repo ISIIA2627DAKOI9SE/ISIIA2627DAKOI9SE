@@ -220,7 +220,7 @@ Para generar el Cliente de la API en el proyecto web, realiza los siguientes pas
 cd src
 cd AppForSEII.Web
 
-nswag openapi2csclient /input:http://localhost:5180/swagger/v1/swagger.json /classname:AppForSEIIAPIClient /namespace:AppForSEII.Web.API /output:AppForSEIIAPIClient.cs
+nswag openapi2csclient /input:http://localhost:5180/swagger/v1/swagger.json /classname:AppForSEIIAPIClient /namespace:AppForSEII.Web.API /output:AppForSEIIAPIClient.cs /GenerateClientInterfaces:true
 
 ```
 
@@ -516,7 +516,7 @@ cd AppForSEII.Web
 4. Run the following command, replacing the Swagger URL as needed:
 
 ```bash
-nswag openapi2csclient /input:http://localhost:5180/swagger/v1/swagger.json /classname:AppForSEIIAPIClient /namespace:AppForSEII.Web.API /output:AppForSEIIAPIClient.cs
+nswag openapi2csclient /input:http://localhost:5180/swagger/v1/swagger.json /classname:AppForSEIIAPIClient /namespace:AppForSEII.Web.API /output:AppForSEIIAPIClient.cs /GenerateClientInterfaces:true
 ```
 
 # Testing: Using Coverlet Collector

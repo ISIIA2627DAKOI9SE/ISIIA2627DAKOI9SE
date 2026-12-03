@@ -76,7 +76,8 @@ builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSe
 string? URI2API = builder.Configuration.GetValue(typeof(string), "AppForSEIIAPIClient_URL") as string;
 
 //the environment variable URI2API is defined in appsettings.json
-builder.Services.AddScoped<AppForSEIIAPIClient>(sp =>new AppForSEIIAPIClient(URI2API, new HttpClient()));
+builder.Services.AddScoped<AppForSEIIAPIClient>(_ => new AppForSEIIAPIClient(new HttpClient()) { BaseUrl = URI2API });
+builder.Services.AddScoped<IAppForSEIIAPIClient>(sp => sp.GetRequiredService<AppForSEIIAPIClient>());
 
 var app = builder.Build();
 
