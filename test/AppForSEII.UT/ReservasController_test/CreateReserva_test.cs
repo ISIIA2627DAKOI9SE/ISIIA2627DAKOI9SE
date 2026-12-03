@@ -60,6 +60,36 @@ public class CreateReserva_test : AppForSEII4SqliteUT
             lineas);
     }
 
+    [Fact]
+    public async Task GetReserva_TrasCambiarTarifas_DevuelveLasAplicadasAlCrear()
+    {
+        using var contextoCreacion = CreateContext();
+        var controladorCreacion = new ReservasController(contextoCreacion);
+        var resultado = await controladorCreacion.CreateReserva(CrearSolicitudValida());
+        var creada = Assert.IsType<CreatedAtActionResult>(resultado);
+        var detalleCreado = Assert.IsType<ReservaDetalleDTO>(creada.Value);
+
+        using (var contextoCambio = CreateContext())
+        {
+            var impresora = await contextoCambio.Impresora3Ds.SingleAsync(i => i.Id == 1);
+            impresora.PrecioKilovatioHora = 0.75m;
+            impresora.PrecioReserva = 12m;
+            await contextoCambio.SaveChangesAsync();
+        }
+
+        using var contextoConsulta = CreateContext();
+        var controladorConsulta = new ReservasController(contextoConsulta);
+        var consulta = await controladorConsulta.GetReserva(detalleCreado.Id);
+        var ok = Assert.IsType<OkObjectResult>(consulta);
+        var detalle = Assert.IsType<ReservaDetalleDTO>(ok.Value);
+        var linea = Assert.Single(detalle.LineasReserva);
+
+        Assert.Equal(0.25m, linea.PrecioKilovatioHora);
+        Assert.Equal(8m, linea.PrecioReserva);
+        Assert.Equal(8.50m, linea.PrecioSubtotal);
+        Assert.Equal(8.50m, detalle.PrecioTotal);
+    }
+
     [Theory]
     [InlineData(TiempoReserva.UnaHora, "8.25", false)]
     [InlineData(TiempoReserva.DosHoras, "8.50", false)]

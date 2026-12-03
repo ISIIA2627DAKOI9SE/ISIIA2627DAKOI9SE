@@ -9,10 +9,12 @@ namespace AppForSEII.UT.ReservasController_test;
 public class GetReserva_test : AppForSEII4SqliteUT
 {
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(1, false)]
     public async Task GetReserva_Existente_DevuelveDetalle(
-        int numeroImpresoras)
+        int numeroImpresoras,
+        bool tieneTarifasGuardadas)
     {
         // Arrange
         var fecha = new DateTime(2026, 11, 8, 10, 0, 0);
@@ -59,6 +61,12 @@ public class GetReserva_test : AppForSEII4SqliteUT
         var lineaPrusa = new LineaReserva(
             1, TiempoReserva.DosHoras, 16m);
 
+        if (tieneTarifasGuardadas)
+        {
+            lineaPrusa.PrecioKilovatioHoraAplicado = 0.25m;
+            lineaPrusa.PrecioReservaAplicado = 8m;
+        }
+
         lineaPrusa.Impresora3DId = prusa.Id;
         lineaPrusa.Impresora3D = prusa;
         lineaPrusa.ReservaImpresoraId = reserva.Id;
@@ -72,8 +80,8 @@ public class GetReserva_test : AppForSEII4SqliteUT
             "MK4",
             TipoImpresora.Filamento,
             "Impresora de filamento",
-            0.25m,
-            8m,
+            tieneTarifasGuardadas ? 0.25m : null,
+            tieneTarifasGuardadas ? 8m : null,
             TiempoReserva.DosHoras,
             16m));
 
@@ -82,6 +90,8 @@ public class GetReserva_test : AppForSEII4SqliteUT
             var lineaElegoo = new LineaReserva(
                 2, TiempoReserva.UnaHora, 10m);
 
+            lineaElegoo.PrecioKilovatioHoraAplicado = 0.30m;
+            lineaElegoo.PrecioReservaAplicado = 10m;
             lineaElegoo.Impresora3DId = elegoo.Id;
             lineaElegoo.Impresora3D = elegoo;
             lineaElegoo.ReservaImpresoraId = reserva.Id;
