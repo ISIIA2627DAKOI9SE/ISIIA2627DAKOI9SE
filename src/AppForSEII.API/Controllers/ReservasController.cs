@@ -44,8 +44,8 @@ public class ReservasController : ControllerBase
                 linea.Impresora3D.Modelo,
                 linea.Impresora3D.Tipo,
                 linea.Impresora3D.Descripcion,
-                linea.Impresora3D.PrecioKilovatioHora,
-                linea.Impresora3D.PrecioReserva,
+                linea.PrecioKilovatioHoraAplicado,
+                linea.PrecioReservaAplicado,
                 linea.TiempoReserva,
                 linea.PrecioSubtotal))
             .ToList();
@@ -238,6 +238,8 @@ public class ReservasController : ControllerBase
                 item.TiempoReserva,
                 subtotal);
 
+            linea.PrecioKilovatioHoraAplicado = impresora.PrecioKilovatioHora;
+            linea.PrecioReservaAplicado = impresora.PrecioReserva;
             linea.Impresora3DId = impresora.Id;
             linea.Impresora3D = impresora;
             linea.ReservaImpresora = reserva;
@@ -250,8 +252,8 @@ public class ReservasController : ControllerBase
                 impresora.Modelo,
                 impresora.Tipo,
                 impresora.Descripcion,
-                impresora.PrecioKilovatioHora,
-                impresora.PrecioReserva,
+                linea.PrecioKilovatioHoraAplicado,
+                linea.PrecioReservaAplicado,
                 item.TiempoReserva,
                 subtotal));
         }

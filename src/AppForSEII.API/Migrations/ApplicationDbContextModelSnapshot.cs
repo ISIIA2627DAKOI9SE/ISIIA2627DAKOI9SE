@@ -354,6 +354,14 @@ namespace AppForSEII.API.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("PrecioKilovatioHoraAplicado")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal?>("PrecioReservaAplicado")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
                     b.Property<decimal>("PrecioSubtotal")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
