@@ -1,4 +1,5 @@
 using AppForSEII.API.Controllers;
+using AppForSEII.API.Data;
 using AppForSEII.API.DTOs.ReservaDTOs;
 using AppForSEII.API.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -140,6 +141,29 @@ public class GetReserva_test : AppForSEII4SqliteUT
 
         Assert.Equal(numeroImpresoras, detalle.LineasReserva.Count);
         Assert.True(esperado.Equals(detalle));
+    }
+
+    [Fact]
+    public async Task GetReserva_DeEjemplo_DevuelveLasTarifasAplicadas()
+    {
+        _context.Clientes.Add(new Cliente(
+            "cliente-ejemplo", "Peter", "Jackson", "peter@uclm.es", "Calle Mayor 10"));
+        _context.Impresora3Ds.Add(new Impresora3D(
+            1, "Prusa MK4", "MK4", TipoImpresora.Filamento, "Filamento", 0.25m, 8m));
+        await _context.SaveChangesAsync();
+        SeedData.SeedReservasImpresora(_context);
+        var reserva = Assert.Single(_context.ReservaImpresoras);
+
+        using var contextoConsulta = CreateContext();
+        var respuesta = await new ReservasController(contextoConsulta).GetReserva(reserva.Id);
+        var ok = Assert.IsType<OkObjectResult>(respuesta);
+        var detalle = Assert.IsType<ReservaDetalleDTO>(ok.Value);
+        var linea = Assert.Single(detalle.LineasReserva);
+
+        Assert.Equal(0.25m, linea.PrecioKilovatioHora);
+        Assert.Equal(8m, linea.PrecioReserva);
+        Assert.Equal(8.50m, linea.PrecioSubtotal);
+        Assert.Equal(8.50m, detalle.PrecioTotal);
     }
 
     [Fact]
