@@ -1,0 +1,56 @@
+@page "/reservas/seleccionar"
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject IAppForSEIIAPIClient Api
+
+<h1>Reservar impresoras 3D</h1>
+
+<div class="mb-3">
+    <label for="filtro-nombre">Nombre</label>
+    <input id="filtro-nombre" @bind="nombre" />
+
+    <label for="filtro-tipo">Tipo</label>
+    <select id="filtro-tipo" @bind="tipo">
+        <option value="">Todos</option>
+        @foreach (var opcion in Enum.GetValues<TipoImpresora>())
+        {
+            <option value="@opcion">@opcion</option>
+        }
+    </select>
+
+    <button type="button" class="btn btn-primary" @onclick="CargarImpresorasAsync">
+        Buscar
+    </button>
+</div>
+
+@if (impresoras is null)
+{
+    <p>Cargando impresoras…</p>
+}
+else if (impresoras.Count == 0)
+{
+    <p>No hay impresoras que coincidan con la búsqueda.</p>
+}
+else
+{
+    <ul>
+        @foreach (var impresora in impresoras)
+        {
+            <li>@impresora.Nombre · @impresora.Modelo · @impresora.Tipo</li>
+        }
+    </ul>
+}
+
+@code {
+    private string nombre = "";
+    private TipoImpresora? tipo;
+    private ICollection<ImpresoraParaReservaDTO>? impresoras;
+
+    protected override Task OnInitializedAsync() => CargarImpresorasAsync();
+
+    private async Task CargarImpresorasAsync()
+    {
+        impresoras = await Api.GetImpresorasParaReservaAsync(nombre, tipo);
+    }
+}
