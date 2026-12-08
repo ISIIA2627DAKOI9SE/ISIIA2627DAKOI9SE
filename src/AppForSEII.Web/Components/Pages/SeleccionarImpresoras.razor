@@ -1,56 +1,170 @@
 @page "/reservas/seleccionar"
 @using AppForSEII.Web.API
 @using Microsoft.AspNetCore.Authorization
+@using System.Net.Http
 @attribute [Authorize]
 @inject IAppForSEIIAPIClient Api
+@inject AppForSEII.Web.ReservaStateContainer Carrito
+@inject NavigationManager Navigation
 
 <h1>Reservar impresoras 3D</h1>
 
-<div class="mb-3">
-    <label for="filtro-nombre">Nombre</label>
-    <input id="filtro-nombre" @bind="nombre" />
+<form class="row g-2 align-items-end mb-4"
+      @onsubmit="CargarImpresorasAsync" @onsubmit:preventDefault>
+    <div class="col-sm-5">
+        <label for="filtro-nombre" class="form-label">Nombre</label>
+        <input id="filtro-nombre" class="form-control"
+               @bind="nombre" @bind:event="oninput" />
+    </div>
 
-    <label for="filtro-tipo">Tipo</label>
-    <select id="filtro-tipo" @bind="tipo">
-        <option value="">Todos</option>
-        @foreach (var opcion in Enum.GetValues<TipoImpresora>())
-        {
-            <option value="@opcion">@opcion</option>
-        }
-    </select>
+    <div class="col-sm-4">
+        <label for="filtro-tipo" class="form-label">Tipo</label>
+        <select id="filtro-tipo" class="form-select" @bind="tipo">
+            <option value="">Todos</option>
+            @foreach (var opcion in Enum.GetValues<TipoImpresora>())
+            {
+                <option value="@opcion">@NombreTipo(opcion)</option>
+            }
+        </select>
+    </div>
 
-    <button type="button" class="btn btn-primary" @onclick="CargarImpresorasAsync">
-        Buscar
-    </button>
-</div>
+    <div class="col-auto">
+        <button id="buscar-impresoras" type="submit"
+                class="btn btn-primary" disabled="@cargando">
+            Buscar
+        </button>
+    </div>
+</form>
 
-@if (impresoras is null)
+@if (cargando)
 {
-    <p>Cargando impresoras…</p>
+    <p role="status">Cargando impresoras…</p>
+}
+else if (error is not null)
+{
+    <p class="alert alert-danger" role="alert">@error</p>
 }
 else if (impresoras.Count == 0)
 {
-    <p>No hay impresoras que coincidan con la búsqueda.</p>
+    <p id="catalogo-sin-resultados">No hay impresoras que coincidan con la búsqueda.</p>
 }
 else
 {
-    <ul>
-        @foreach (var impresora in impresoras)
-        {
-            <li>@impresora.Nombre · @impresora.Modelo · @impresora.Tipo</li>
-        }
-    </ul>
+    <div class="table-responsive">
+        <table id="tabla-impresoras" class="table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Nombre</th>
+                    <th scope="col">Modelo</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Descripción</th>
+                    <th scope="col">Precio por kWh</th>
+                    <th scope="col">Precio de reserva</th>
+                    <th scope="col">Selección</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var impresora in impresoras)
+                {
+                    <tr @key="impresora.Id">
+                        <td>@impresora.Nombre</td>
+                        <td>@impresora.Modelo</td>
+                        <td>@NombreTipo(impresora.Tipo)</td>
+                        <td>@impresora.Descripcion</td>
+                        <td>@impresora.PrecioKilovatioHora.ToString("0.00") €</td>
+                        <td>@impresora.PrecioReserva.ToString("0.00") €</td>
+                        <td>
+                            <button id="@($"anadir-impresora-{impresora.Id}")"
+                                    type="button" class="btn btn-outline-primary btn-sm"
+                                    disabled="@Carrito.Contiene(impresora.Id)"
+                                    @onclick="() => Carrito.Agregar(impresora)">
+                                @(Carrito.Contiene(impresora.Id) ? "Añadida" : "Añadir")
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 }
+
+<h2>Carrito</h2>
+
+@if (Carrito.Lineas.Count == 0)
+{
+    <p>El carrito está vacío.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table id="tabla-carrito" class="table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Impresora</th>
+                    <th scope="col">Duración</th>
+                    <th scope="col">Subtotal</th>
+                    <th scope="col">Selección</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var linea in Carrito.Lineas)
+                {
+                    <tr @key="linea.Impresora.Id">
+                        <td>@linea.Impresora.Nombre</td>
+                        <td>@(linea.Horas == 1 ? "1 hora" : $"{linea.Horas} horas")</td>
+                        <td>@linea.Subtotal.ToString("0.00") €</td>
+                        <td>
+                            <button id="@($"quitar-impresora-{linea.Impresora.Id}")"
+                                    type="button" class="btn btn-outline-danger btn-sm"
+                                    @onclick="() => Carrito.Quitar(linea.Impresora.Id)">
+                                Quitar
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<p id="total-carrito"><strong>Total:</strong> @Carrito.Total.ToString("0.00") €</p>
+
+<button id="continuar-reserva" type="button" class="btn btn-primary"
+        disabled="@(Carrito.Lineas.Count == 0)"
+        @onclick="Continuar">
+    Reservar impresoras
+</button>
 
 @code {
     private string nombre = "";
     private TipoImpresora? tipo;
-    private ICollection<ImpresoraParaReservaDTO>? impresoras;
+    private ICollection<ImpresoraParaReservaDTO> impresoras = [];
+    private bool cargando = true;
+    private string? error;
 
     protected override Task OnInitializedAsync() => CargarImpresorasAsync();
 
     private async Task CargarImpresorasAsync()
     {
-        impresoras = await Api.GetImpresorasParaReservaAsync(nombre, tipo);
+        cargando = true;
+        error = null;
+
+        try
+        {
+            impresoras = await Api.GetImpresorasParaReservaAsync(nombre, tipo);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            error = "No se pudo cargar el catálogo. Vuelve a pulsar Buscar para reintentar.";
+        }
+        finally
+        {
+            cargando = false;
+        }
     }
+
+    private void Continuar() => Navigation.NavigateTo("/reservas/crear");
+
+    private static string NombreTipo(TipoImpresora tipo) =>
+        tipo == TipoImpresora.Polimero ? "Polímero" : tipo.ToString();
 }
