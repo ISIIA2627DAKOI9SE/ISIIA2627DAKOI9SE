@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using AppForSEII.Web.API;
 
 namespace AppForSEII.Web;
@@ -7,6 +8,8 @@ public sealed class ReservaStateContainer
     private readonly List<LineaReservaSeleccionada> lineas = new();
 
     public IReadOnlyList<LineaReservaSeleccionada> Lineas => lineas;
+
+    public DatosReserva Datos { get; private set; } = new();
 
     public decimal Total => lineas.Sum(linea => linea.Subtotal);
 
@@ -21,6 +24,30 @@ public sealed class ReservaStateContainer
 
     public void Quitar(int id) =>
         lineas.RemoveAll(linea => linea.Impresora.Id == id);
+
+    public void Limpiar()
+    {
+        lineas.Clear();
+        Datos = new DatosReserva();
+    }
+}
+
+public sealed class DatosReserva
+{
+    [Required(ErrorMessage = "Introduce tu nombre.")]
+    [StringLength(50, ErrorMessage = "El nombre admite hasta 50 caracteres.")]
+    public string Nombre { get; set; } = "";
+
+    [Required(ErrorMessage = "Introduce tus apellidos.")]
+    [StringLength(50, ErrorMessage = "Los apellidos admiten hasta 50 caracteres.")]
+    public string Apellidos { get; set; } = "";
+
+    [Required(ErrorMessage = "Introduce la dirección de facturación.")]
+    [StringLength(200, ErrorMessage = "La dirección admite hasta 200 caracteres.")]
+    public string Direccion { get; set; } = "";
+
+    [Required(ErrorMessage = "Selecciona un método de pago.")]
+    public MetodoPago? MetodoPago { get; set; }
 }
 
 public sealed class LineaReservaSeleccionada

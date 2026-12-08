@@ -1,0 +1,7 @@
+#tabla-confirmar-reserva select {
+    min-width: 7rem;
+}
+
+#tabla-confirmar-reserva td:last-child {
+    white-space: nowrap;
+}
