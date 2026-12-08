@@ -9,6 +9,14 @@
 
 <h1>Reservar impresoras 3D</h1>
 
+@if (FaltanImpresoras == true)
+{
+    <p id="aviso-impresoras-no-disponibles" class="alert alert-warning" role="alert">
+        Se han retirado del carrito las impresoras que ya no están disponibles.
+        Se han conservado los datos de facturación y las demás impresoras seleccionadas.
+    </p>
+}
+
 <form class="row g-2 align-items-end mb-4"
       @onsubmit="CargarImpresorasAsync" @onsubmit:preventDefault>
     <div class="col-sm-5">
@@ -136,6 +144,9 @@ else
 </button>
 
 @code {
+    [SupplyParameterFromQuery(Name = "faltanImpresoras")]
+    public bool? FaltanImpresoras { get; set; }
+
     private string nombre = "";
     private TipoImpresora? tipo;
     private ICollection<ImpresoraParaReservaDTO> impresoras = [];
