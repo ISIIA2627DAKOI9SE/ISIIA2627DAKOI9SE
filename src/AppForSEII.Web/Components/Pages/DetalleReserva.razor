@@ -1,0 +1,127 @@
+@page "/reservas/detalle/{Id:int}"
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@using System.Net.Http
+@attribute [Authorize]
+@inject IAppForSEIIAPIClient Api
+
+<h1>Detalle de la reserva</h1>
+
+@if (cargando)
+{
+    <p role="status">Cargando reserva…</p>
+}
+else if (error is not null)
+{
+    <p id="error-reserva" class="alert alert-warning" role="alert">@error</p>
+}
+else if (reserva is not null)
+{
+    <div id="datos-reserva" class="mb-4">
+        <h2 class="h4">Reserva n.º @reserva.Id</h2>
+
+        <dl class="row">
+            <dt class="col-sm-4">Fecha de reserva</dt>
+            <dd class="col-sm-8">@reserva.FechaReserva.ToString("dd/MM/yyyy HH:mm")</dd>
+
+            <dt class="col-sm-4">Cliente</dt>
+            <dd class="col-sm-8">@reserva.NombreCliente @reserva.ApellidosCliente</dd>
+
+            <dt class="col-sm-4">Dirección de facturación</dt>
+            <dd class="col-sm-8">@reserva.DireccionFacturacion</dd>
+
+            <dt class="col-sm-4">Método de pago</dt>
+            <dd class="col-sm-8">
+                @(reserva.MetodoPago == MetodoPago.TarjetaCredito
+                    ? "Tarjeta de crédito"
+                    : reserva.MetodoPago.ToString())
+            </dd>
+        </dl>
+    </div>
+
+    <h2 class="h4">Impresoras reservadas</h2>
+
+    <div class="table-responsive">
+        <table id="tabla-detalle-reserva" class="table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Nombre</th>
+                    <th scope="col">Modelo</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Descripción</th>
+                    <th scope="col">Duración</th>
+                    <th scope="col">Precio por kWh</th>
+                    <th scope="col">Precio de reserva</th>
+                    <th scope="col">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var linea in reserva.LineasReserva)
+                {
+                    <tr @key="linea.Impresora3DId">
+                        <td>@linea.Nombre</td>
+                        <td>@linea.Modelo</td>
+                        <td>@(linea.Tipo == TipoImpresora.Polimero ? "Polímero" : linea.Tipo.ToString())</td>
+                        <td>@linea.Descripcion</td>
+                        <td>@TextoDuracion(linea.TiempoReserva)</td>
+                        <td>@TextoPrecio(linea.PrecioKilovatioHora)</td>
+                        <td>@TextoPrecio(linea.PrecioReserva)</td>
+                        <td>@TextoPrecio(linea.PrecioSubtotal)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p id="total-reserva"><strong>Total:</strong> @TextoPrecio(reserva.PrecioTotal)</p>
+}
+
+<a class="btn btn-outline-primary" href="/reservas/seleccionar">Volver al catálogo</a>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private ReservaDetalleDTO? reserva;
+    private bool cargando = true;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        cargando = true;
+        error = null;
+        reserva = null;
+
+        try
+        {
+            reserva = await Api.GetReservaAsync(Id);
+        }
+        catch (ApiException ex) when (ex.StatusCode == 404)
+        {
+            error = $"No se encontró la reserva n.º {Id}.";
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            error = "No se pudo consultar la reserva. Inténtalo de nuevo más tarde.";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private static string TextoPrecio(double? precio) =>
+        precio.HasValue ? $"{precio.Value:0.00} €" : "No registrada";
+
+    private static string TextoDuracion(TiempoReserva duracion) => duracion switch
+    {
+        TiempoReserva.UnaHora => "1 hora",
+        TiempoReserva.DosHoras => "2 horas",
+        TiempoReserva.TresHoras => "3 horas",
+        TiempoReserva.CuatroHoras => "4 horas",
+        TiempoReserva.CincoHoras => "5 horas",
+        TiempoReserva.UnDia => "1 día",
+        TiempoReserva.DosDias => "2 días",
+        _ => duracion.ToString()
+    };
+}
