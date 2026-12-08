@@ -28,3 +28,44 @@ Verificar la precondición de inicio de sesión, el flujo básico y los siete fl
 ## Criterio de finalización
 
 Los dos documentos quedan versionados en el repositorio. Cada caso del catálogo tiene una prueba automatizada e identificable, con aserciones y un resultado registrado. Toda desviación pendiente queda anotada con su alcance y causa.
+
+## Ejecución local en Windows
+
+Ejecutar los comandos desde la raíz del repositorio en terminales de tipo CMD. Se necesita .NET 10 y Chrome. Los cuatro procesos utilizan únicamente direcciones de loopback.
+
+1. En la terminal de la API real, iniciar la base SQLite de pruebas:
+
+   ```cmd
+   set "ASPNETCORE_ENVIRONMENT=Development"
+   set "DBConnection2Use=SQLite"
+   dotnet run --project src\AppForSEII.API\AppForSEII.API.csproj --no-launch-profile --urls http://localhost:5180
+   ```
+
+2. En la terminal de la Web ordinaria, fijar los valores siguientes y ejecutar `set /p` en una línea separada. Usar la contraseña de Peter que figura en la inicialización de datos de la API. La Web crea su cuenta confirmada al arrancar en desarrollo con SQLite.
+
+   ```cmd
+   set "ASPNETCORE_ENVIRONMENT=Development"
+   set "DBConnection2Use=SQLite"
+   set "AppForSEIIAPIClient_URL=http://localhost:5180"
+   set /p "ReservaPruebas__Password=Clave de la cuenta local de pruebas: "
+   ```
+
+   ```cmd
+   dotnet run --project src\AppForSEII.Web\AppForSEII.Web.csproj --no-launch-profile --urls http://localhost:5174
+   ```
+
+3. En una segunda terminal de Web, repetir el paso anterior con `AppForSEIIAPIClient_URL=http://127.0.0.1:5181` y `--urls http://localhost:5175`. El propio test inicia y apaga la API controlada del puerto 5181. Mantener las dos Web y la API real en ejecución.
+
+4. En la terminal de Selenium, ejecutar `set /p` en una línea separada e introducir la misma contraseña. Después ejecutar las dos baterías:
+
+   ```cmd
+   set /p "RESERVAS_UI_PASSWORD=Clave de la cuenta local de pruebas: "
+   ```
+
+   ```cmd
+   dotnet test test\AppForSEII.UIT\AppForSEII.UIT.csproj --filter "FullyQualifiedName~CrearReserva_UIT&Entorno!=Controlado" --logger "trx;LogFileName=reservas-ui.trx"
+   dotnet test test\AppForSEII.UIT\AppForSEII.UIT.csproj --filter "FullyQualifiedName~CrearReserva_UIT&Entorno=Controlado" --logger "trx;LogFileName=reservas-ui-controladas.trx"
+   set "RESERVAS_UI_PASSWORD="
+   ```
+
+Los informes se generan en `test/AppForSEII.UIT/TestResults`. La batería ordinaria usa la API real con SQLite. Los casos RES-02 y RES-08 usan la API controlada de Selenium para comprobar la respuesta de las páginas Blazor al catálogo preparado.
