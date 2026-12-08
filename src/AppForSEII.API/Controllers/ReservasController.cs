@@ -10,6 +10,18 @@ namespace AppForSEII.API.Controllers;
 [ApiController]
 public class ReservasController : ControllerBase
 {
+    private static readonly IReadOnlyDictionary<TiempoReserva, int> HorasPorDuracion =
+        new Dictionary<TiempoReserva, int>
+        {
+            [TiempoReserva.UnaHora] = 1,
+            [TiempoReserva.DosHoras] = 2,
+            [TiempoReserva.TresHoras] = 3,
+            [TiempoReserva.CuatroHoras] = 4,
+            [TiempoReserva.CincoHoras] = 5,
+            [TiempoReserva.UnDia] = 24,
+            [TiempoReserva.DosDias] = 48
+        };
+
     private readonly ApplicationDbContext _context;
 
     public ReservasController(ApplicationDbContext context)
@@ -129,9 +141,7 @@ public class ReservasController : ControllerBase
                     "El identificador de la impresora debe ser válido.");
             }
 
-            if (!Enum.IsDefined(
-                typeof(TiempoReserva),
-                linea.TiempoReserva))
+            if (!HorasPorDuracion.ContainsKey(linea.TiempoReserva))
             {
                 ModelState.AddModelError(
                     "LineasReserva",
@@ -210,18 +220,7 @@ public class ReservasController : ControllerBase
             var impresora = impresoras.First(
                 impresora => impresora.Id == item.Impresora3DId);
 
-            int horas = item.TiempoReserva switch
-            {
-                TiempoReserva.UnaHora => 1,
-                TiempoReserva.DosHoras => 2,
-                TiempoReserva.TresHoras => 3,
-                TiempoReserva.CuatroHoras => 4,
-                TiempoReserva.CincoHoras => 5,
-                TiempoReserva.UnDia => 24,
-                TiempoReserva.DosDias => 48,
-                _ => throw new InvalidOperationException(
-                    "El tiempo de reserva debería haberse validado.")
-            };
+            int horas = HorasPorDuracion[item.TiempoReserva];
 
             // Regla acordada para el ejercicio:
             // precio fijo + coste eléctrico estimado por hora.
