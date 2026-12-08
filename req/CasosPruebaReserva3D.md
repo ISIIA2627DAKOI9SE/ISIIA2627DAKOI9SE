@@ -33,4 +33,12 @@ La numeración de flujos corresponde al enunciado del caso de uso. Salvo en RES-
 
 ## Registro de ejecución
 
-Registrar la revisión de Git, el entorno, el resultado y la evidencia de cada ID después de ejecutar su prueba. La finalización de un documento o la compilación del código, por sí solas, no acreditan la ejecución.
+Ejecución local del 8 de diciembre de 2026 sobre los cambios de la rama #162, antes de registrar el commit de automatización. Se utilizó .NET 10, Chrome 158 y SQLite en memoria para el entorno de la aplicación.
+
+| Informe | Casos | Ejecuciones correctas | Fallos |
+|---|---|---:|---:|
+| `reservas-ui.trx` | RES-00 (tres rutas), RES-01, RES-03a a RES-03c, RES-04, RES-05a a RES-05d, RES-06 y RES-07 | 14 | 0 |
+| `reservas-ui-controladas.trx` | RES-02 y RES-08 | 2 | 0 |
+| Total | 14 casos documentados | 16 | 0 |
+
+La batería ordinaria usó la API real. En RES-02 y RES-08, la API controlada permitió reproducir un catálogo vacío y la retirada de una impresora. Las comprobaciones de estos dos casos se ejecutaron en las páginas Blazor mediante Selenium.
