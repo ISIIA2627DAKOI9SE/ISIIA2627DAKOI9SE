@@ -1,0 +1,238 @@
+@page "/reservas/crear"
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject IAppForSEIIAPIClient Api
+@inject ReservaStateContainer Carrito
+@inject AuthenticationStateProvider EstadoAutenticacion
+@inject NavigationManager Navigation
+
+<h1>Confirmar reserva</h1>
+
+@if (Carrito.Lineas.Count == 0)
+{
+    <p id="carrito-vacio" class="alert alert-info">
+        Añade al menos una impresora para poder reservar.
+    </p>
+
+    <a class="btn btn-outline-primary" href="/reservas/seleccionar">Volver al catálogo</a>
+}
+else
+{
+    <h2 class="h4">Impresoras seleccionadas</h2>
+
+    <div class="table-responsive">
+        <table id="tabla-confirmar-reserva" class="table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Nombre</th>
+                    <th scope="col">Modelo</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Descripción</th>
+                    <th scope="col">Precio por kWh</th>
+                    <th scope="col">Precio de reserva</th>
+                    <th scope="col">Duración</th>
+                    <th scope="col">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var linea in Carrito.Lineas)
+                {
+                    var impresora = linea.Impresora;
+
+                    <tr @key="impresora.Id">
+                        <td>@impresora.Nombre</td>
+                        <td>@impresora.Modelo</td>
+                        <td>@(impresora.Tipo == TipoImpresora.Polimero ? "Polímero" : impresora.Tipo.ToString())</td>
+                        <td>@impresora.Descripcion</td>
+                        <td>@impresora.PrecioKilovatioHora.ToString("0.00") €</td>
+                        <td>@impresora.PrecioReserva.ToString("0.00") €</td>
+                        <td>
+                            <select id="@($"duracion-{impresora.Id}")"
+                                    aria-label="@($"Duración de {impresora.Nombre}")"
+                                    class="form-select" @bind="linea.Duracion"
+                                    disabled="@enviando">
+                                @foreach (var duracion in Enum.GetValues<TiempoReserva>())
+                                {
+                                    <option value="@duracion">@TextoDuracion(duracion)</option>
+                                }
+                            </select>
+                        </td>
+                        <td>@linea.Subtotal.ToString("0.00") €</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p id="total-confirmar-reserva">
+        <strong>Total:</strong> @Carrito.Total.ToString("0.00") €
+    </p>
+
+    <h2 class="h4">Datos de facturación</h2>
+
+    @if (errores.Count > 0)
+    {
+        <div id="errores-crear-reserva" class="alert alert-danger" role="alert">
+            <ul class="mb-0">
+                @foreach (var error in errores)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <EditForm Model="@Datos" OnValidSubmit="ConfirmarReservaAsync">
+        <DataAnnotationsValidator />
+
+        <fieldset disabled="@enviando">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label for="nombre-cliente" class="form-label">Nombre</label>
+                    <InputText id="nombre-cliente" class="form-control" @bind-Value="Datos.Nombre" />
+                    <ValidationMessage For="@(() => Datos.Nombre)" />
+                </div>
+
+                <div class="col-md-6">
+                    <label for="apellidos-cliente" class="form-label">Apellidos</label>
+                    <InputText id="apellidos-cliente" class="form-control" @bind-Value="Datos.Apellidos" />
+                    <ValidationMessage For="@(() => Datos.Apellidos)" />
+                </div>
+
+                <div class="col-md-6">
+                    <label for="direccion-facturacion" class="form-label">Dirección de facturación</label>
+                    <InputText id="direccion-facturacion" class="form-control" @bind-Value="Datos.Direccion" />
+                    <ValidationMessage For="@(() => Datos.Direccion)" />
+                </div>
+
+                <div class="col-md-6">
+                    <label for="metodo-pago" class="form-label">Método de pago</label>
+                    <InputSelect id="metodo-pago" class="form-select" @bind-Value="Datos.MetodoPago">
+                        <option value="">Selecciona un método</option>
+                        <option value="@MetodoPago.TarjetaCredito">Tarjeta de crédito</option>
+                        <option value="@MetodoPago.PayPal">PayPal</option>
+                        <option value="@MetodoPago.Bizum">Bizum</option>
+                    </InputSelect>
+                    <ValidationMessage For="@(() => Datos.MetodoPago)" />
+                </div>
+            </div>
+
+            <div class="d-flex gap-2 mt-4">
+                <button id="confirmar-reserva" type="submit" class="btn btn-primary">
+                    @(enviando ? "Guardando…" : "Confirmar reserva")
+                </button>
+
+                @if (!enviando)
+                {
+                    <a id="modificar-seleccion" class="btn btn-outline-secondary"
+                       href="/reservas/seleccionar">
+                        Modificar selección
+                    </a>
+                }
+            </div>
+        </fieldset>
+    </EditForm>
+}
+
+@code {
+    private List<string> errores = new();
+    private bool enviando;
+    private DatosReserva Datos => Carrito.Datos;
+
+    private async Task ConfirmarReservaAsync()
+    {
+        if (enviando || Carrito.Lineas.Count == 0 || Datos.MetodoPago is not MetodoPago pago)
+            return;
+
+        enviando = true;
+        errores.Clear();
+
+        try
+        {
+            var estado = await EstadoAutenticacion.GetAuthenticationStateAsync();
+            var identidad = estado.User.Identity;
+
+            if (identidad?.IsAuthenticated != true || string.IsNullOrWhiteSpace(identidad.Name))
+            {
+                errores.Add("Inicia sesión para confirmar la reserva.");
+                return;
+            }
+
+            var solicitud = new ReservaCrearDTO
+            {
+                ClienteUserName = identidad.Name,
+                NombreCliente = Datos.Nombre.Trim(),
+                ApellidosCliente = Datos.Apellidos.Trim(),
+                DireccionFacturacion = Datos.Direccion.Trim(),
+                MetodoPago = pago,
+                LineasReserva = Carrito.Lineas.Select(linea => new LineaReservaCrearDTO
+                {
+                    Impresora3DId = linea.Impresora.Id,
+                    TiempoReserva = linea.Duracion
+                }).ToList()
+            };
+
+            var reserva = await Api.CreateReservaAsync(solicitud);
+            Carrito.Limpiar();
+            Navigation.NavigateTo($"/reservas/detalle/{reserva.Id}");
+        }
+        catch (ApiException<ValidationProblemDetails> ex)
+        {
+            var erroresApi = ex.Result?.Errors;
+            if (erroresApi?.Keys.Any(clave =>
+                string.Equals(clave, nameof(ReservaCrearDTO.LineasReserva), StringComparison.OrdinalIgnoreCase)) == true
+                && await RetirarImpresorasNoDisponiblesAsync())
+            {
+                Navigation.NavigateTo("/reservas/seleccionar?faltanImpresoras=true");
+                return;
+            }
+
+            errores = erroresApi?.Values.SelectMany(mensajes => mensajes)
+                .Distinct().ToList() ?? new List<string>();
+
+            if (errores.Count == 0)
+                errores.Add("Revisa los datos de la reserva e inténtalo de nuevo.");
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            errores.Add("No se pudo confirmar la reserva. Se han conservado los datos del formulario.");
+        }
+        finally
+        {
+            enviando = false;
+        }
+    }
+
+    private async Task<bool> RetirarImpresorasNoDisponiblesAsync()
+    {
+        try
+        {
+            var catalogo = await Api.GetImpresorasParaReservaAsync("", null);
+            var idsDisponibles = catalogo.Select(impresora => impresora.Id).ToHashSet();
+            var idsNoDisponibles = Carrito.Lineas.Select(linea => linea.Impresora.Id)
+                .Where(id => !idsDisponibles.Contains(id)).ToList();
+
+            foreach (var id in idsNoDisponibles)
+                Carrito.Quitar(id);
+
+            return idsNoDisponibles.Count > 0;
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            return false;
+        }
+    }
+
+    private static string TextoDuracion(TiempoReserva duracion) => duracion switch
+    {
+        TiempoReserva.UnaHora => "1 hora",
+        TiempoReserva.DosHoras => "2 horas",
+        TiempoReserva.TresHoras => "3 horas",
+        TiempoReserva.CuatroHoras => "4 horas",
+        TiempoReserva.CincoHoras => "5 horas",
+        TiempoReserva.UnDia => "1 día",
+        TiempoReserva.DosDias => "2 días",
+        _ => duracion.ToString()
+    };
+}
