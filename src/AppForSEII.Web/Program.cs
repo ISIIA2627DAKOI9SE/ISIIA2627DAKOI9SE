@@ -82,6 +82,36 @@ builder.Services.AddScoped<AppForSEII.Web.ReservaStateContainer>();
 
 var app = builder.Build();
 
+if (app.Environment.IsDevelopment() && connection2Database == "SQLite")
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await database.Database.EnsureCreatedAsync();
+
+    var testPassword = app.Configuration["ReservaPruebas:Password"];
+    if (!string.IsNullOrWhiteSpace(testPassword))
+    {
+        const string testEmail = "peter@uclm.es";
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        if (await users.FindByEmailAsync(testEmail) is null)
+        {
+            var user = new ApplicationUser
+            {
+                UserName = testEmail,
+                Email = testEmail,
+                EmailConfirmed = true
+            };
+
+            var result = await users.CreateAsync(user, testPassword);
+            if (!result.Succeeded)
+            {
+                var errors = string.Join(", ", result.Errors.Select(error => error.Description));
+                throw new InvalidOperationException($"No se pudo crear la cuenta de pruebas de reservas. {errors}");
+            }
+        }
+    }
+}
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
