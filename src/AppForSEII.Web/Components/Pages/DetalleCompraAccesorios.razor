@@ -1,0 +1,110 @@
+@page "/comprasaccesorios/detalle/{Id:int}"
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@using System.Net.Http
+@attribute [Authorize]
+@inject IAppForSEIIAPIClient Api
+
+<h1>Detalle de la compra</h1>
+
+@if (cargando)
+{
+    <p role="status">Cargando compra…</p>
+}
+else if (error is not null)
+{
+    <p id="error-compra" class="alert alert-warning" role="alert">@error</p>
+}
+else if (compra is not null)
+{
+    <div id="datos-compra" class="mb-4">
+        <h2 class="h4">Compra n.º @compra.Id</h2>
+
+        <dl class="row">
+            <dt class="col-sm-4">Nombre</dt>
+            <dd id="detalle-nombre" class="col-sm-8">@compra.NombreCliente</dd>
+
+            <dt class="col-sm-4">Apellidos</dt>
+            <dd id="detalle-apellidos" class="col-sm-8">@compra.ApellidosCliente</dd>
+
+            <dt class="col-sm-4">Dirección de envío</dt>
+            <dd id="detalle-direccion" class="col-sm-8">@compra.DireccionEnvio</dd>
+
+            <dt class="col-sm-4">Número de teléfono</dt>
+            <dd id="detalle-telefono" class="col-sm-8">@compra.NumeroTelefono</dd>
+
+            <dt class="col-sm-4">Fecha de compra</dt>
+            <dd id="detalle-fecha" class="col-sm-8">@compra.FechaCompra.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+
+            <dt class="col-sm-4">Método de pago</dt>
+            <dd id="detalle-metodo-pago" class="col-sm-8">@TextosCompraAccesorio.Pago(compra.MetodoPago)</dd>
+        </dl>
+    </div>
+
+    <h2 class="h4">Accesorios comprados</h2>
+
+    <div class="table-responsive">
+        <table id="tabla-detalle-compra" class="table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Nombre</th>
+                    <th scope="col">Categoría</th>
+                    <th scope="col">Compatibilidad</th>
+                    <th scope="col">Cantidad</th>
+                    <th scope="col">Precio por unidad</th>
+                    <th scope="col">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var linea in compra.LineasCompraAccesorio ?? [])
+                {
+                    <tr @key="linea.AccesorioId">
+                        <td>@linea.Nombre</td>
+                        <td>@TextosCompraAccesorio.Categoria(linea.Categoria)</td>
+                        <td>@linea.Compatibilidad</td>
+                        <td>@linea.Cantidad</td>
+                        <td>@TextosCompraAccesorio.Precio(linea.PrecioUnidad)</td>
+                        <td>@TextosCompraAccesorio.Precio(linea.Subtotal)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p id="total-compra"><strong>Precio total:</strong> @TextosCompraAccesorio.Precio(compra.PrecioTotal)</p>
+}
+
+<a class="btn btn-outline-primary" href="/comprasaccesorios/seleccionar">Volver al catálogo</a>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private CompraAccesorioDetailDTO? compra;
+    private bool cargando = true;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        cargando = true;
+        error = null;
+        compra = null;
+
+        try
+        {
+            compra = await Api.GetCompraAccesorioAsync(Id);
+        }
+        catch (ApiException ex) when (ex.StatusCode == 404)
+        {
+            error = $"No se encontró la compra n.º {Id}.";
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            error = "No se pudo consultar la compra. Inténtalo de nuevo más tarde.";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+}
