@@ -50,4 +50,35 @@ public class ReservaCrearDTO
         ErrorMessage = "Debes seleccionar al menos una impresora")]
     public IList<LineaReservaCrearDTO> LineasReserva { get; set; }
         = new List<LineaReservaCrearDTO>();
+
+    public override bool Equals(object? obj)
+    {
+        return obj is ReservaCrearDTO otra
+            && ClienteUserName == otra.ClienteUserName
+            && NombreCliente == otra.NombreCliente
+            && ApellidosCliente == otra.ApellidosCliente
+            && DireccionFacturacion == otra.DireccionFacturacion
+            && MetodoPago == otra.MetodoPago
+            && ((LineasReserva == null && otra.LineasReserva == null)
+                || (LineasReserva != null && otra.LineasReserva != null
+                    && LineasReserva.SequenceEqual(otra.LineasReserva)));
+    }
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+
+        hash.Add(ClienteUserName);
+        hash.Add(NombreCliente);
+        hash.Add(ApellidosCliente);
+        hash.Add(DireccionFacturacion);
+        hash.Add(MetodoPago);
+
+        foreach (var linea in LineasReserva ?? new List<LineaReservaCrearDTO>())
+        {
+            hash.Add(linea);
+        }
+
+        return hash.ToHashCode();
+    }
 }

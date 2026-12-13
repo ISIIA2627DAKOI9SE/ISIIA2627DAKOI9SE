@@ -70,7 +70,7 @@ public class ComprasModelo3DDetailsController_test : AppForSEII4SqliteUT
         _context.SaveChanges();
     }
 
-    // PRUEBA 1: Obtener una compra existente.
+    // PRUEBA 1: Obtener los detalles de una compra existente.
     [Fact]
     public async Task GetPurchase_CompraExistente_DevuelveDetailsDTO()
     {
@@ -144,5 +144,59 @@ public class ComprasModelo3DDetailsController_test : AppForSEII4SqliteUT
 
         // Assert
         Assert.IsType<NotFoundResult>(result);
+    }
+
+    // PRUEBA 4: Comprobar el DTO completo de la compra y sus líneas.
+    [Fact]
+    public async Task GetPurchase_CompraExistente_CantidadesCorrectas()
+    {
+        // Arrange
+        SeedDatabase();
+
+        var lineasEsperadas = new List<LineaCompraModeloDetailDTO>
+        {
+            new LineaCompraModeloDetailDTO(
+                1,
+                "Dragon Medieval",
+                "Miniaturas",
+                FormatoModelo3D.STL,
+                2,
+                9.99m,
+                19.98m
+            ),
+            new LineaCompraModeloDetailDTO(
+                2,
+                "Torre Medieval",
+                "Arquitectura",
+                FormatoModelo3D.OBJ,
+                1,
+                14.99m,
+                14.99m
+            )
+        };
+
+        var expectedResult = new CompraModelo3DDetailDTO(
+            1,
+            _fechaCompra,
+            "Carlos",
+            "Sanchez",
+            "carlos@uclm.es",
+            "Calle Universidad 10",
+            "Compra de modelos 3D",
+            34.97m,
+            MetodoPago.PayPal,
+            lineasEsperadas
+        );
+
+        // Act
+        var result = await _controller.GetPurchase(1);
+
+        // Assert
+        var okResult = Assert.IsType<OkObjectResult>(result);
+
+        var actualResult =
+            Assert.IsType<CompraModelo3DDetailDTO>(okResult.Value);
+
+        Assert.Equal(expectedResult, actualResult);
     }
 }

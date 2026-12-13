@@ -25,4 +25,16 @@ public class LineaReservaCrearDTO
         ErrorMessage = "El tiempo de reserva no es válido")]
     public TiempoReserva TiempoReserva { get; set; }
         = TiempoReserva.UnaHora;
+
+    public override bool Equals(object? obj)
+    {
+        return obj is LineaReservaCrearDTO otra
+            && Impresora3DId == otra.Impresora3DId
+            && TiempoReserva == otra.TiempoReserva;
+    }
+
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(Impresora3DId, TiempoReserva);
+    }
 }

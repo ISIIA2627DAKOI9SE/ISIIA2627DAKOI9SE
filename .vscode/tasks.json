@@ -22,6 +22,12 @@
 			"problemMatcher": "$msCompile"
 		},
 		{
+			"label": "build-api-web",
+			"dependsOn": ["build-api", "build-web"],
+			"dependsOrder": "sequence",
+			"problemMatcher": []
+		},
+		{
 			"label": "test-unit",
 			"command": "dotnet",
 			"type": "process",
@@ -47,7 +53,7 @@
 			"command": "dotnet",
 			"args": [
 				"build",
-				"c:/Users/alrog/OneDrive/Escritorio/ISO2/practicas/ISIIA2627DAKOI9SE/Database1/Database1.sqlproj"
+				"${workspaceFolder}/Database1/Database1.sqlproj"
 			],
 			"problemMatcher": "$sqlproj-problem-matcher",
 			"isBackground": true,

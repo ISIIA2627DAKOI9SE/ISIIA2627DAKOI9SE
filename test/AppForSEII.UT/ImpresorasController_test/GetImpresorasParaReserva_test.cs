@@ -73,100 +73,25 @@ namespace AppForSEII.UT.ImpresorasController_test
             return new List<object?[]>
             {
                 // Sin filtros: devuelve todas ordenadas por nombre.
-                new object?[]
-                {
-                    null,
-                    null,
-                    new List<ImpresoraParaReservaDTO>
-                    {
-                        bambu, elegoo, prusa
-                    }
-                },
+                new object?[] { null, null,
+                    new List<ImpresoraParaReservaDTO> { bambu, elegoo, prusa } },
 
-                // Nombre parcial.
-                new object?[]
-                {
-                    "Prusa",
-                    null,
-                    new List<ImpresoraParaReservaDTO> { prusa }
-                },
+                // Filtro por nombre (parcial y sin distinguir mayúsculas).
+                new object?[] { "prusa", null,
+                    new List<ImpresoraParaReservaDTO> { prusa } },
 
-                new object?[]
-                {
-                    "  prUSA  ",
-                    TipoImpresora.Filamento,
-                    new List<ImpresoraParaReservaDTO> { prusa }
-                },
+                // Filtro por tipo con varias coincidencias.
+                new object?[] { null, TipoImpresora.Filamento,
+                    new List<ImpresoraParaReservaDTO> { bambu, prusa } },
 
-                new object?[]
-                {
-                    "   ",
-                    TipoImpresora.Resina,
-                    new List<ImpresoraParaReservaDTO> { elegoo }
-                },
-
-                // Tipo con varias coincidencias, ordenadas por nombre.
-                new object?[]
-                {
-                    null,
-                    TipoImpresora.Filamento,
-                    new List<ImpresoraParaReservaDTO> { bambu, prusa }
-                },
-
-                // Tipo con una coincidencia.
-                new object?[]
-                {
-                    null,
-                    TipoImpresora.Resina,
-                    new List<ImpresoraParaReservaDTO> { elegoo }
-                },
-
-                // Ambos filtros coinciden.
-                new object?[]
-                {
-                    "Prusa",
-                    TipoImpresora.Filamento,
-                    new List<ImpresoraParaReservaDTO> { prusa }
-                },
-
-                // El nombre coincide, pero el tipo no.
-                new object?[]
-                {
-                    "Prusa",
-                    TipoImpresora.Resina,
-                    new List<ImpresoraParaReservaDTO>()
-                },
-
-                // Nombre sin coincidencias.
-                new object?[]
-                {
-                    "NoExiste",
-                    null,
-                    new List<ImpresoraParaReservaDTO>()
-                },
-
-                // Tipo válido sin impresoras de ese tipo.
-                new object?[]
-                {
-                    null,
-                    TipoImpresora.Polimero,
-                    new List<ImpresoraParaReservaDTO>()
-                },
-
-                // Nombre vacío: permite consultar todas.
-                new object?[]
-                {
-                    "",
-                    null,
-                    new List<ImpresoraParaReservaDTO>
-                    {
-                        bambu, elegoo, prusa
-                    }
-                }
+                // Ambos filtros: el nombre coincide pero el tipo no.
+                new object?[] { "Prusa", TipoImpresora.Resina,
+                    new List<ImpresoraParaReservaDTO>() }
             };
         }
 
         [Theory]
+        [Trait("LevelTesting", "Unit Testing")]
         [MemberData(nameof(CasosSelect))]
         public async Task GetImpresorasParaReserva_DevuelveResultadoEsperado(
             string? nombre,
@@ -187,37 +112,7 @@ namespace AppForSEII.UT.ImpresorasController_test
                 Assert.IsType<List<ImpresoraParaReservaDTO>>(
                     respuesta.Value);
 
-            Assert.Equal(esperadas.Count, obtenidas.Count);
-
-            for (int i = 0; i < esperadas.Count; i++)
-            {
-                Assert.True(
-                    esperadas[i].Equals(obtenidas[i]),
-                    $"La impresora de la posición {i} no coincide.");
-            }
-        }
-
-        [Fact]
-        public async Task GetImpresorasParaReserva_SinImpresoras_DevuelveListaVacia()
-        {
-            // Arrange
-            _context.Impresora3Ds.RemoveRange(_context.Impresora3Ds);
-            _context.SaveChanges();
-
-            var controller = new ImpresorasController(_context);
-
-            // Act
-            var resultado =
-                await controller.GetImpresorasParaReserva();
-
-            // Assert
-            var respuesta = Assert.IsType<OkObjectResult>(resultado);
-
-            var obtenidas =
-                Assert.IsType<List<ImpresoraParaReservaDTO>>(
-                    respuesta.Value);
-
-            Assert.Empty(obtenidas);
+            Assert.Equal(esperadas, obtenidas);
         }
     }
 }

@@ -45,17 +45,26 @@ public class ReservaDetalleDTO
     public IList<LineaReservaDetalleDTO> LineasReserva { get; set; }
         = new List<LineaReservaDetalleDTO>();
 
+    // La fecha de una reserva nueva se genera con DateTime.Now en el
+    // controlador, así que se admite una diferencia de hasta un minuto.
+    private static bool CompararFechas(DateTime fecha1, DateTime fecha2)
+    {
+        return (fecha1 - fecha2).Duration() < TimeSpan.FromMinutes(1);
+    }
+
     public override bool Equals(object? obj)
     {
         return obj is ReservaDetalleDTO otra
             && Id == otra.Id
-            && FechaReserva == otra.FechaReserva
+            && CompararFechas(FechaReserva, otra.FechaReserva)
             && NombreCliente == otra.NombreCliente
             && ApellidosCliente == otra.ApellidosCliente
             && DireccionFacturacion == otra.DireccionFacturacion
             && MetodoPago == otra.MetodoPago
             && PrecioTotal == otra.PrecioTotal
-            && LineasReserva.SequenceEqual(otra.LineasReserva);
+            && ((LineasReserva == null && otra.LineasReserva == null)
+                || (LineasReserva != null && otra.LineasReserva != null
+                    && LineasReserva.SequenceEqual(otra.LineasReserva)));
     }
 
     public override int GetHashCode()
@@ -63,14 +72,14 @@ public class ReservaDetalleDTO
         var hash = new HashCode();
 
         hash.Add(Id);
-        hash.Add(FechaReserva);
+        // FechaReserva no se incluye porque Equals la compara con margen.
         hash.Add(NombreCliente);
         hash.Add(ApellidosCliente);
         hash.Add(DireccionFacturacion);
         hash.Add(MetodoPago);
         hash.Add(PrecioTotal);
 
-        foreach (var linea in LineasReserva)
+        foreach (var linea in LineasReserva ?? new List<LineaReservaDetalleDTO>())
         {
             hash.Add(linea);
         }

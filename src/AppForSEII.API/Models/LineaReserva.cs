@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AppForSEII.API.Models;
 
-[PrimaryKey(nameof(ReservaImpresoraId), nameof(Impresora3DId))]
 public class LineaReserva
 {
     public LineaReserva()
@@ -30,7 +29,8 @@ public class LineaReserva
     [Precision(10, 2)]
     public decimal PrecioSubtotal { get; set; }
 
-    // Las reservas anteriores a la captura de tarifas no tienen estos valores.
+    // Tarifas de la impresora en el momento de reservar, para que la
+    // reserva conserve su precio aunque la impresora cambie de tarifa.
     [Precision(10, 2)]
     public decimal? PrecioKilovatioHoraAplicado { get; set; }
 

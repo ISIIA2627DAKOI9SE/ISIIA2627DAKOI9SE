@@ -96,6 +96,8 @@ public class ComprasModelo3DCreatePurchaseController_test
         var result = await _controller.CreatePurchase(compraDTO);
         var fechaDespues = DateTime.UtcNow;
 
+        var fechaDespues = DateTime.UtcNow;
+
         // Assert
         var createdResult =
             Assert.IsType<CreatedAtActionResult>(result);
@@ -111,12 +113,23 @@ public class ComprasModelo3DCreatePurchaseController_test
         var lineasEsperadas = new List<LineaCompraModeloDetailDTO>
         {
             new LineaCompraModeloDetailDTO(
-                1, "Dragon Medieval", "Miniaturas",
-                FormatoModelo3D.STL, 2, 9.99m, 19.98m),
-
+                1,
+                "Dragon Medieval",
+                "Miniaturas",
+                FormatoModelo3D.STL,
+                2,
+                9.99m,
+                19.98m
+            ),
             new LineaCompraModeloDetailDTO(
-                2, "Torre Medieval", "Arquitectura",
-                FormatoModelo3D.OBJ, 1, 14.99m, 14.99m)
+                2,
+                "Torre Medieval",
+                "Arquitectura",
+                FormatoModelo3D.OBJ,
+                1,
+                14.99m,
+                14.99m
+            )
         };
 
         var expectedResult = new CompraModelo3DDetailDTO(
@@ -133,13 +146,21 @@ public class ComprasModelo3DCreatePurchaseController_test
         );
 
         Assert.Equal(expectedResult, actualDTO);
+
         Assert.Equal(201, createdResult.StatusCode);
 
-        Assert.Equal(
-            nameof(ComprasModelo3DController.GetPurchase),
-            createdResult.ActionName);
+        var lineasEsperadas = new List<LineaCompraModeloDetailDTO>
+        {
+            new LineaCompraModeloDetailDTO(
+                1, "Dragon Medieval", "Miniaturas",
+                FormatoModelo3D.STL, 2, 9.99m, 19.98m),
 
-        Assert.InRange(actualDTO.FechaCompra, fechaAntes, fechaDespues);
+        Assert.InRange(
+            actualDTO.FechaCompra,
+            fechaAntes,
+            fechaDespues
+        );
+
         Assert.Single(_context.ComprasModelo3Ds);
     }
 
@@ -291,4 +312,26 @@ public class ComprasModelo3DCreatePurchaseController_test
 
         Assert.Empty(_context.ComprasModelo3Ds);
     }
+
+    // PRUEBA: No se permite incluir el mismo modelo dos veces.
+    [Fact]
+    public async Task CreatePurchase_ModeloDuplicado_DevuelveBadRequest()
+    {
+        // Arrange
+        var lineas = new List<LineaCompraModeloForCreateDTO>
+        {
+            new LineaCompraModeloForCreateDTO(1, 2),
+            new LineaCompraModeloForCreateDTO(1, 1)
+        };
+
+        var compraDTO = CreateValidDTO(lineas: lineas);
+
+        // Act
+        var result = await _controller.CreatePurchase(compraDTO);
+
+        // Assert
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Empty(_context.ComprasModelo3Ds);
+    }
+
 }
