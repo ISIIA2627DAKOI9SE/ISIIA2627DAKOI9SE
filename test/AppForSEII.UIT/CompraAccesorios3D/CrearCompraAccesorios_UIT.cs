@@ -29,14 +29,9 @@ public sealed class CrearCompraAccesorios_UIT(ITestOutputHelper output) : UC_UIT
     private ConfirmarCompraAccesoriosPage Confirmacion => new(_driver, _output);
     private DetalleCompraAccesoriosPage Detalle => new(_driver, _output);
 
-    private static Uri UrlWeb =>
-        new(Environment.GetEnvironmentVariable("COMPRAS_UI_URL") ?? "http://localhost:5174/");
+    private static Uri UrlWeb => new("http://localhost:5174/");
 
-    private static Uri UrlWebControlada =>
-        new(Environment.GetEnvironmentVariable("COMPRAS_UI_CONTROLADA_URL") ?? "http://localhost:5175/");
-
-    private static string Email =>
-        Environment.GetEnvironmentVariable("COMPRAS_UI_EMAIL") ?? "peter@uclm.es";
+    private static string Email => "peter@uclm.es";
 
     //Precondición
     [Theory]
@@ -96,21 +91,6 @@ public sealed class CrearCompraAccesorios_UIT(ITestOutputHelper output) : UC_UIT
         Assert.True(LineaEspatula.Equals(Assert.Single(detalle, linea => linea.Nombre == Espatula)));
         Assert.True(LineaTermistor.Equals(Assert.Single(detalle, linea => linea.Nombre == Termistor)));
         Assert.Equal(18.00m, Detalle.Total());
-    }
-
-    // ---------------------------------------------------------------- FA 2.1
-    [Fact]
-    [Trait("Caso", "CAC-02")]
-    [Trait("Entorno", "Controlado")]
-    public async Task CAC_02_FA21_SinAccesoriosConStockSeNotificaAlCliente()
-    {
-        await using var api = await ApiAccesoriosSinStock.IniciarAsync();
-        AbrirCatalogoConSesion(UrlWebControlada, desdeMenu: false);
-
-        Assert.Empty(Seleccion.LeerCatalogo(0));
-        Assert.Equal("No existen accesorios disponibles con stock en este momento.",
-            Seleccion.MensajeSinResultados());
-        Assert.False(Seleccion.PuedeFinalizar());
     }
 
     // ---------------------------------------------------------------- FA 2.2 (+ FA 2.1 con la API real)
@@ -296,13 +276,10 @@ public sealed class CrearCompraAccesorios_UIT(ITestOutputHelper output) : UC_UIT
     // utilidades
     private void AbrirCatalogoConSesion(Uri? url = null, bool desdeMenu = true)
     {
-        var password = Environment.GetEnvironmentVariable("COMPRAS_UI_PASSWORD")
-            ?? Environment.GetEnvironmentVariable("RESERVAS_UI_PASSWORD");
-        Assert.False(string.IsNullOrWhiteSpace(password),
-            "Configura COMPRAS_UI_PASSWORD con la contraseña del usuario de pruebas.");
+        const string password = "OtherPass12$";
 
         var destino = url ?? UrlWeb;
-        Acceso.IniciarSesion(destino, Email, password!);
+        Acceso.IniciarSesion(destino, Email, password);
         if (desdeMenu)
             Seleccion.AbrirDesdeMenu();
         else
