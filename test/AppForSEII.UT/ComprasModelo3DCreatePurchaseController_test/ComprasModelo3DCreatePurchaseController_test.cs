@@ -1,7 +1,6 @@
 
 using AppForSEII.API.Controllers;
 using AppForSEII.API.DTOs.CompraModelo3DDTOs;
-using AppForSEII.API.DTOs.CompraModelo3DDTOs;
 using AppForSEII.API.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
