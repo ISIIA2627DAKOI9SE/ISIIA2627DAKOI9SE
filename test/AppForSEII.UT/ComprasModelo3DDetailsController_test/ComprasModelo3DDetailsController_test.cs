@@ -19,8 +19,7 @@ public class ComprasModelo3DDetailsController_test : AppForSEII4SqliteUT
 
     public ComprasModelo3DDetailsController_test()
     {
-        _mockLogger =
-            new Mock<ILogger<ComprasModelo3DController>>();
+        _mockLogger = new Mock<ILogger<ComprasModelo3DController>>();
 
         _controller = new ComprasModelo3DController(
             _context,
@@ -28,7 +27,6 @@ public class ComprasModelo3DDetailsController_test : AppForSEII4SqliteUT
         );
     }
 
-    // Preparar una compra con dos modelos 3D
     private void SeedDatabase()
     {
         var dragon = new Modelo3D(
@@ -88,7 +86,7 @@ public class ComprasModelo3DDetailsController_test : AppForSEII4SqliteUT
         _context.SaveChanges();
     }
 
-    // PRUEBA 1: Obtener los detalles de una compra existente
+    // PRUEBA 1: Obtener los detalles de una compra existente.
     [Fact]
     public async Task GetPurchase_CompraExistente_DevuelveDetailsDTO()
     {
@@ -117,7 +115,7 @@ public class ComprasModelo3DDetailsController_test : AppForSEII4SqliteUT
             )
         };
 
-        var esperado = new CompraModelo3DDetailDTO(
+        var expectedResult = new CompraModelo3DDetailDTO(
             1,
             _fechaCompra,
             "Carlos",
@@ -136,23 +134,20 @@ public class ComprasModelo3DDetailsController_test : AppForSEII4SqliteUT
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result);
 
-        var actual = Assert.IsType<CompraModelo3DDetailDTO>(
-            okResult.Value
-        );
+        var actualResult =
+            Assert.IsType<CompraModelo3DDetailDTO>(okResult.Value);
 
+        Assert.Equal(expectedResult, actualResult);
         Assert.Equal(200, okResult.StatusCode);
-        Assert.Equal(esperado, actual);
-        Assert.Equal(2, actual.Lineas.Count);
     }
 
-    // PRUEBA 2: La compra solicitada no existe
+    // PRUEBA 2: La compra solicitada no existe.
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
     [InlineData(9999)]
     public async Task GetPurchase_CompraInexistente_DevuelveNotFound(
-        int compraId
-    )
+        int compraId)
     {
         // Arrange
         SeedDatabase();
@@ -164,7 +159,7 @@ public class ComprasModelo3DDetailsController_test : AppForSEII4SqliteUT
         Assert.IsType<NotFoundResult>(result);
     }
 
-    // PRUEBA 3: No hay compras en la base de datos
+    // PRUEBA 3: No hay compras en la base de datos.
     [Fact]
     public async Task GetPurchase_BDVacia_DevuelveNotFound()
     {
@@ -178,12 +173,47 @@ public class ComprasModelo3DDetailsController_test : AppForSEII4SqliteUT
         Assert.IsType<NotFoundResult>(result);
     }
 
-    // PRUEBA 4: Comprobar cantidades y precio total
+    // PRUEBA 4: Comprobar el DTO completo de la compra y sus líneas.
     [Fact]
     public async Task GetPurchase_CompraExistente_CantidadesCorrectas()
     {
         // Arrange
         SeedDatabase();
+
+        var lineasEsperadas = new List<LineaCompraModeloDetailDTO>
+        {
+            new LineaCompraModeloDetailDTO(
+                1,
+                "Dragon Medieval",
+                "Miniaturas",
+                FormatoModelo3D.STL,
+                2,
+                9.99m,
+                19.98m
+            ),
+            new LineaCompraModeloDetailDTO(
+                2,
+                "Torre Medieval",
+                "Arquitectura",
+                FormatoModelo3D.OBJ,
+                1,
+                14.99m,
+                14.99m
+            )
+        };
+
+        var expectedResult = new CompraModelo3DDetailDTO(
+            1,
+            _fechaCompra,
+            "Carlos",
+            "Sanchez",
+            "carlos@uclm.es",
+            "Calle Universidad 10",
+            "Compra de modelos 3D",
+            34.97m,
+            MetodoPago.PayPal,
+            lineasEsperadas
+        );
 
         // Act
         var result = await _controller.GetPurchase(1);
@@ -191,18 +221,9 @@ public class ComprasModelo3DDetailsController_test : AppForSEII4SqliteUT
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result);
 
-        var actual = Assert.IsType<CompraModelo3DDetailDTO>(
-            okResult.Value
-        );
+        var actualResult =
+            Assert.IsType<CompraModelo3DDetailDTO>(okResult.Value);
 
-        Assert.Equal(34.97m, actual.PrecioTotal);
-
-        Assert.Equal(2, actual.Lineas.Count);
-
-        Assert.Equal(2, actual.Lineas[0].CantidadLicencias);
-        Assert.Equal(19.98m, actual.Lineas[0].Subtotal);
-
-        Assert.Equal(1, actual.Lineas[1].CantidadLicencias);
-        Assert.Equal(14.99m, actual.Lineas[1].Subtotal);
+        Assert.Equal(expectedResult, actualResult);
     }
 }
