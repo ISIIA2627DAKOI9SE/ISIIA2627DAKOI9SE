@@ -7,6 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AppForSEII.API.Controllers;
 
+[ApiController]
+[Route("api/[controller]")]
 public class ComprasModelo3DController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
@@ -20,11 +22,18 @@ public class ComprasModelo3DController : ControllerBase
         _logger = logger;
     }
 
-    // GET SELECT: Mostrar y filtrar los modelos disponibles.
+    private BadRequestObjectResult ValidationError(
+        string campo,
+        string mensaje)
+    {
+        ModelState.AddModelError(campo, mensaje);
+        return BadRequest(new ValidationProblemDetails(ModelState));
+    }
+
+    // GET SELECT
     [HttpGet]
     [Route("[action]")]
-    [ProducesResponseType(
-        typeof(IList<Modelo3DForPurchaseDTO>), 200)]
+    [ProducesResponseType(typeof(IList<Modelo3DForPurchaseDTO>), 200)]
     public async Task<IActionResult> GetModelsForPurchase(
         string? nombre,
         string? categoria)
@@ -67,7 +76,7 @@ public class ComprasModelo3DController : ControllerBase
         return Ok(resultado);
     }
 
-    // GET DETAILS: Consultar una compra existente.
+    // GET DETAILS
     [HttpGet]
     [Route("[action]/{id}")]
     [ProducesResponseType(typeof(CompraModelo3DDetailDTO), 200)]
@@ -117,36 +126,57 @@ public class ComprasModelo3DController : ControllerBase
         return Ok(resultado);
     }
 
-    // POST CREATE: Confirmar y guardar una compra.
+    // POST CREATE
     [HttpPost]
     [Route("[action]")]
     [ProducesResponseType(typeof(CompraModelo3DDetailDTO), 201)]
-    [ProducesResponseType(400)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), 400)]
     public async Task<IActionResult> CreatePurchase(
         [FromBody] CompraModelo3DForCreateDTO? compraDTO)
     {
         // Validar el cuerpo de la petición.
         if (compraDTO == null)
         {
-            return BadRequest(
+            return ValidationError(
+                "Compra",
                 "Debe introducir los datos de la compra.");
         }
 
         // Validar los datos obligatorios.
-        if (string.IsNullOrWhiteSpace(compraDTO.NombreCliente) ||
-            string.IsNullOrWhiteSpace(compraDTO.ApellidosCliente) ||
-            string.IsNullOrWhiteSpace(compraDTO.CorreoElectronico) ||
-            string.IsNullOrWhiteSpace(compraDTO.DireccionFacturacion))
+        if (string.IsNullOrWhiteSpace(compraDTO.NombreCliente))
         {
-            return BadRequest(
-                "Debe completar los datos obligatorios.");
+            return ValidationError(
+                nameof(compraDTO.NombreCliente),
+                "El nombre del cliente es obligatorio.");
         }
 
-        // Validar el método de pago permitido para modelos 3D.
+        if (string.IsNullOrWhiteSpace(compraDTO.ApellidosCliente))
+        {
+            return ValidationError(
+                nameof(compraDTO.ApellidosCliente),
+                "Los apellidos del cliente son obligatorios.");
+        }
+
+        if (string.IsNullOrWhiteSpace(compraDTO.CorreoElectronico))
+        {
+            return ValidationError(
+                nameof(compraDTO.CorreoElectronico),
+                "El correo electrónico es obligatorio.");
+        }
+
+        if (string.IsNullOrWhiteSpace(compraDTO.DireccionFacturacion))
+        {
+            return ValidationError(
+                nameof(compraDTO.DireccionFacturacion),
+                "La dirección de facturación es obligatoria.");
+        }
+
+        // Validar el método de pago.
         if (!Enum.IsDefined(compraDTO.MetodoPago) ||
             compraDTO.MetodoPago == MetodoPago.Bizum)
         {
-            return BadRequest(
+            return ValidationError(
+                nameof(compraDTO.MetodoPago),
                 "El método de pago debe ser TarjetaCredito o PayPal.");
         }
 
@@ -154,7 +184,8 @@ public class ComprasModelo3DController : ControllerBase
         if (compraDTO.Lineas == null ||
             compraDTO.Lineas.Count == 0)
         {
-            return BadRequest(
+            return ValidationError(
+                nameof(compraDTO.Lineas),
                 "Debe seleccionar al menos un modelo 3D.");
         }
 
@@ -162,7 +193,8 @@ public class ComprasModelo3DController : ControllerBase
         if (compraDTO.Lineas.Any(l =>
             l == null || l.CantidadLicencias <= 0))
         {
-            return BadRequest(
+            return ValidationError(
+                nameof(compraDTO.Lineas),
                 "Las cantidades de licencias deben ser positivas.");
         }
 
@@ -173,7 +205,8 @@ public class ComprasModelo3DController : ControllerBase
 
         if (ids.Distinct().Count() != ids.Count)
         {
-            return BadRequest(
+            return ValidationError(
+                nameof(compraDTO.Lineas),
                 "No puede incluir el mismo modelo dos veces.");
         }
 
@@ -184,7 +217,8 @@ public class ComprasModelo3DController : ControllerBase
 
         if (modelos.Count != ids.Count)
         {
-            return BadRequest(
+            return ValidationError(
+                nameof(compraDTO.Lineas),
                 "Alguno de los modelos seleccionados no existe.");
         }
 
@@ -200,7 +234,7 @@ public class ComprasModelo3DController : ControllerBase
                 modelo.Precio * lineaDTO.CantidadLicencias;
         }
 
-        // Crear la compra mediante su constructor.
+        // Crear la compra.
         var compra = new CompraModelo3D(
             0,
             DateTime.UtcNow,
@@ -213,7 +247,7 @@ public class ComprasModelo3DController : ControllerBase
             compraDTO.MetodoPago
         );
 
-        // Crear y asociar las líneas mediante sus constructores.
+        // Crear y asociar las líneas.
         foreach (var lineaDTO in compraDTO.Lineas)
         {
             var modelo = modelos.Single(m =>
@@ -237,7 +271,7 @@ public class ComprasModelo3DController : ControllerBase
             compra.LineasCompraModelo.Add(linea);
         }
 
-        // Persistir la compra y sus líneas.
+        // Guardar la compra.
         _context.ComprasModelo3Ds.Add(compra);
 
         await _context.SaveChangesAsync();
@@ -260,7 +294,6 @@ public class ComprasModelo3DController : ControllerBase
             ))
             .ToList();
 
-        // Construir el resultado de la compra.
         var resultado = new CompraModelo3DDetailDTO(
             compra.Id,
             compra.FechaCompra,
@@ -274,7 +307,6 @@ public class ComprasModelo3DController : ControllerBase
             lineasResultado
         );
 
-        // Devolver HTTP 201 con la ubicación de la compra.
         return CreatedAtAction(
             nameof(GetPurchase),
             new { id = compra.Id },
