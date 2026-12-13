@@ -5,6 +5,8 @@ class LineaReserva {
     + Id : int <<get>> <<set>>
     + TiempoReserva : TiempoReserva <<get>> <<set>>
     + PrecioSubtotal : decimal <<get>> <<set>>
+    + PrecioKilovatioHoraAplicado : decimal? <<get>> <<set>>
+    + PrecioReservaAplicado : decimal? <<get>> <<set>>
     + Impresora3D : Impresora3D <<get>> <<set>>
 }
 

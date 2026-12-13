@@ -345,13 +345,13 @@ namespace AppForSEII.API.Migrations
 
             modelBuilder.Entity("AppForSEII.API.Models.LineaReserva", b =>
                 {
-                    b.Property<int>("ReservaImpresoraId")
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("Impresora3DId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("Id")
                         .HasColumnType("int");
 
                     b.Property<decimal?>("PrecioKilovatioHoraAplicado")
@@ -366,12 +366,17 @@ namespace AppForSEII.API.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
 
+                    b.Property<int>("ReservaImpresoraId")
+                        .HasColumnType("int");
+
                     b.Property<int>("TiempoReserva")
                         .HasColumnType("int");
 
-                    b.HasKey("ReservaImpresoraId", "Impresora3DId");
+                    b.HasKey("Id");
 
                     b.HasIndex("Impresora3DId");
+
+                    b.HasIndex("ReservaImpresoraId");
 
                     b.ToTable("LineasReserva");
                 });
@@ -674,7 +679,7 @@ namespace AppForSEII.API.Migrations
             modelBuilder.Entity("AppForSEII.API.Models.ReservaImpresora", b =>
                 {
                     b.HasOne("AppForSEII.API.Models.Cliente", "Cliente")
-                        .WithMany()
+                        .WithMany("ReservasImpresora")
                         .HasForeignKey("ClienteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -766,6 +771,8 @@ namespace AppForSEII.API.Migrations
             modelBuilder.Entity("AppForSEII.API.Models.Cliente", b =>
                 {
                     b.Navigation("CompraAccesorios");
+
+                    b.Navigation("ReservasImpresora");
                 });
 #pragma warning restore 612, 618
         }
