@@ -5,30 +5,37 @@
             "name": "Launch API",
             "type": "coreclr",
             "request": "launch",
-            "preLaunchTask": "build-api",
             "program": "${workspaceFolder}/src/AppForSEII.API/bin/Debug/net10.0/AppForSEII.API.dll",
             "args": [],
             "cwd": "${workspaceFolder}/src/AppForSEII.API",
             "stopAtEntry": false,
+            "console": "integratedTerminal",
             "env": {
-                "ASPNETCORE_ENVIRONMENT": "Development"
+                "ASPNETCORE_ENVIRONMENT": "Development",
+                "ASPNETCORE_URLS": "http://localhost:5180",
+                "DBConnection2Use": "SQLite"
             },
-            "serverReadyAction": {
-                "action": "openExternally",
-                "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
+            "logging": {
+                "moduleLoad": false
             }
         },
         {
             "name": "Launch Web",
             "type": "coreclr",
             "request": "launch",
-            "preLaunchTask": "build-web",
             "program": "${workspaceFolder}/src/AppForSEII.Web/bin/Debug/net10.0/AppForSEII.Web.dll",
             "args": [],
             "cwd": "${workspaceFolder}/src/AppForSEII.Web",
             "stopAtEntry": false,
+            "console": "integratedTerminal",
             "env": {
-                "ASPNETCORE_ENVIRONMENT": "Development"
+                "ASPNETCORE_ENVIRONMENT": "Development",
+                "ASPNETCORE_URLS": "http://localhost:5174",
+                "DBConnection2Use": "SQLite",
+                "AppForSEIIAPIClient_URL": "http://localhost:5180"
+            },
+            "logging": {
+                "moduleLoad": false
             },
             "serverReadyAction": {
                 "action": "openExternally",
@@ -61,6 +68,8 @@
     "compounds": [
         {
             "name": "Launch API + Web",
+            "preLaunchTask": "build-api-web",
+            "stopAll": true,
             "configurations": [
                 "Launch API",
                 "Launch Web"
