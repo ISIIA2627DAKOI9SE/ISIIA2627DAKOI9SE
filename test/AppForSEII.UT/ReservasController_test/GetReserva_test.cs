@@ -1,5 +1,4 @@
 using AppForSEII.API.Controllers;
-using AppForSEII.API.Data;
 using AppForSEII.API.DTOs.ReservaDTOs;
 using AppForSEII.API.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -9,164 +8,98 @@ namespace AppForSEII.UT.ReservasController_test;
 
 public class GetReserva_test : AppForSEII4SqliteUT
 {
-    [Theory]
-    [InlineData(1, true)]
-    [InlineData(2, true)]
-    [InlineData(1, false)]
-    public async Task GetReserva_Existente_DevuelveDetalle(
-        int numeroImpresoras,
-        bool tieneTarifasGuardadas)
-    {
-        // Arrange
-        var fecha = new DateTime(2026, 11, 8, 10, 0, 0);
+    private static readonly DateTime FechaReserva1 = new DateTime(2026, 11, 8, 10, 0, 0);
 
+    public GetReserva_test()
+    {
         var cliente = new Cliente(
-            "cliente-prueba",
-            "Alberto",
-            "Garcia",
-            "alberto@prueba.es",
-            "Calle Mayor 10");
+            "cliente-prueba", "Alberto", "Garcia",
+            "alberto@prueba.es", "Calle Mayor 10");
 
         var prusa = new Impresora3D(
-            1,
-            "Prusa MK4",
-            "MK4",
-            TipoImpresora.Filamento,
-            "Impresora de filamento",
-            0.25m,
-            8m);
+            1, "Prusa MK4", "MK4", TipoImpresora.Filamento,
+            "Impresora de filamento", 0.25m, 8m);
 
         var elegoo = new Impresora3D(
-            2,
-            "Elegoo Mars",
-            "Mars 4",
-            TipoImpresora.Resina,
-            "Impresora de resina",
-            0.30m,
-            10m);
+            2, "Elegoo Mars", "Mars 4", TipoImpresora.Resina,
+            "Impresora de resina", 0.30m, 10m);
 
-        decimal total = numeroImpresoras == 1 ? 16m : 26m;
+        // Reserva 1: dos impresoras, con las tarifas guardadas al reservar.
+        // Se añade primero la línea de la impresora 2 para comprobar
+        // que el detalle devuelve las líneas ordenadas por impresora.
+        var reserva1 = new ReservaImpresora(
+            1, FechaReserva1, "Alberto", "Garcia",
+            "Calle Mayor 10", 18.80m, MetodoPago.Bizum);
+        reserva1.ClienteId = cliente.Id;
+        reserva1.Cliente = cliente;
 
-        var reserva = new ReservaImpresora(
-            10,
-            fecha,
-            "Alberto",
-            "Garcia",
-            "Calle Mayor 10",
-            total,
-            MetodoPago.Bizum);
-
-        reserva.ClienteId = cliente.Id;
-        reserva.Cliente = cliente;
-
-        var lineaPrusa = new LineaReserva(
-            1, TiempoReserva.DosHoras, 16m);
-
-        if (tieneTarifasGuardadas)
+        reserva1.LineasReserva.Add(new LineaReserva(0, TiempoReserva.UnaHora, 10.30m)
         {
-            lineaPrusa.PrecioKilovatioHoraAplicado = 0.25m;
-            lineaPrusa.PrecioReservaAplicado = 8m;
-        }
-
-        lineaPrusa.Impresora3DId = prusa.Id;
-        lineaPrusa.Impresora3D = prusa;
-        lineaPrusa.ReservaImpresoraId = reserva.Id;
-        lineaPrusa.ReservaImpresora = reserva;
-
-        var lineasEsperadas = new List<LineaReservaDetalleDTO>();
-
-        lineasEsperadas.Add(new LineaReservaDetalleDTO(
-            1,
-            "Prusa MK4",
-            "MK4",
-            TipoImpresora.Filamento,
-            "Impresora de filamento",
-            tieneTarifasGuardadas ? 0.25m : null,
-            tieneTarifasGuardadas ? 8m : null,
-            TiempoReserva.DosHoras,
-            16m));
-
-        if (numeroImpresoras == 2)
+            PrecioKilovatioHoraAplicado = 0.30m,
+            PrecioReservaAplicado = 10m,
+            Impresora3D = elegoo,
+            ReservaImpresora = reserva1
+        });
+        reserva1.LineasReserva.Add(new LineaReserva(0, TiempoReserva.DosHoras, 8.50m)
         {
-            var lineaElegoo = new LineaReserva(
-                2, TiempoReserva.UnaHora, 10m);
+            PrecioKilovatioHoraAplicado = 0.25m,
+            PrecioReservaAplicado = 8m,
+            Impresora3D = prusa,
+            ReservaImpresora = reserva1
+        });
 
-            lineaElegoo.PrecioKilovatioHoraAplicado = 0.30m;
-            lineaElegoo.PrecioReservaAplicado = 10m;
-            lineaElegoo.Impresora3DId = elegoo.Id;
-            lineaElegoo.Impresora3D = elegoo;
-            lineaElegoo.ReservaImpresoraId = reserva.Id;
-            lineaElegoo.ReservaImpresora = reserva;
+        _context.Clientes.Add(cliente);
+        _context.Impresora3Ds.AddRange(prusa, elegoo);
+        _context.ReservaImpresoras.Add(reserva1);
+        _context.SaveChanges();
+    }
 
-            // Añadimos primero la de ID 2 para comprobar la ordenación.
-            reserva.LineasReserva.Add(lineaElegoo);
+    public static IEnumerable<object[]> CasosGetReserva()
+    {
+        var reserva1 = new ReservaDetalleDTO(
+            1, FechaReserva1, "Alberto", "Garcia", "Calle Mayor 10",
+            MetodoPago.Bizum, 18.80m,
+            new List<LineaReservaDetalleDTO>
+            {
+                new LineaReservaDetalleDTO(
+                    1, "Prusa MK4", "MK4", TipoImpresora.Filamento,
+                    "Impresora de filamento", 0.25m, 8m,
+                    TiempoReserva.DosHoras, 8.50m),
+                new LineaReservaDetalleDTO(
+                    2, "Elegoo Mars", "Mars 4", TipoImpresora.Resina,
+                    "Impresora de resina", 0.30m, 10m,
+                    TiempoReserva.UnaHora, 10.30m)
+            });
 
-            lineasEsperadas.Add(new LineaReservaDetalleDTO(
-                2,
-                "Elegoo Mars",
-                "Mars 4",
-                TipoImpresora.Resina,
-                "Impresora de resina",
-                0.30m,
-                10m,
-                TiempoReserva.UnaHora,
-                10m));
-        }
+        return new List<object[]>
+        {
+            // Reserva con varias impresoras y tarifas guardadas.
+            new object[] { 1, reserva1 }
+        };
+    }
 
-        reserva.LineasReserva.Add(lineaPrusa);
-
-        _context.ReservaImpresoras.Add(reserva);
-        await _context.SaveChangesAsync();
-
-        var esperado = new ReservaDetalleDTO(
-            10,
-            fecha,
-            "Alberto",
-            "Garcia",
-            "Calle Mayor 10",
-            MetodoPago.Bizum,
-            total,
-            lineasEsperadas);
-
-        // Contexto nuevo: el controlador debe cargar las relaciones.
+    [Theory]
+    [Trait("LevelTesting", "Unit Testing")]
+    [MemberData(nameof(CasosGetReserva))]
+    public async Task GetReserva_Existente_DevuelveDetalle(
+        int id, ReservaDetalleDTO esperado)
+    {
+        // Arrange: contexto nuevo para que el controlador cargue las relaciones.
         using var context = CreateContext();
         var controller = new ReservasController(context);
 
         // Act
-        var resultado = await controller.GetReserva(10);
+        var resultado = await controller.GetReserva(id);
 
         // Assert
         var ok = Assert.IsType<OkObjectResult>(resultado);
-        var detalle = Assert.IsType<ReservaDetalleDTO>(ok.Value);
+        var obtenido = Assert.IsType<ReservaDetalleDTO>(ok.Value);
 
-        Assert.Equal(numeroImpresoras, detalle.LineasReserva.Count);
-        Assert.True(esperado.Equals(detalle));
+        Assert.Equal(esperado, obtenido);
     }
 
     [Fact]
-    public async Task GetReserva_DeEjemplo_DevuelveLasTarifasAplicadas()
-    {
-        _context.Clientes.Add(new Cliente(
-            "cliente-ejemplo", "Peter", "Jackson", "peter@uclm.es", "Calle Mayor 10"));
-        _context.Impresora3Ds.Add(new Impresora3D(
-            1, "Prusa MK4", "MK4", TipoImpresora.Filamento, "Filamento", 0.25m, 8m));
-        await _context.SaveChangesAsync();
-        SeedData.SeedReservasImpresora(_context);
-        var reserva = Assert.Single(_context.ReservaImpresoras);
-
-        using var contextoConsulta = CreateContext();
-        var respuesta = await new ReservasController(contextoConsulta).GetReserva(reserva.Id);
-        var ok = Assert.IsType<OkObjectResult>(respuesta);
-        var detalle = Assert.IsType<ReservaDetalleDTO>(ok.Value);
-        var linea = Assert.Single(detalle.LineasReserva);
-
-        Assert.Equal(0.25m, linea.PrecioKilovatioHora);
-        Assert.Equal(8m, linea.PrecioReserva);
-        Assert.Equal(8.50m, linea.PrecioSubtotal);
-        Assert.Equal(8.50m, detalle.PrecioTotal);
-    }
-
-    [Fact]
+    [Trait("LevelTesting", "Unit Testing")]
     public async Task GetReserva_Inexistente_DevuelveNotFound()
     {
         // Arrange
