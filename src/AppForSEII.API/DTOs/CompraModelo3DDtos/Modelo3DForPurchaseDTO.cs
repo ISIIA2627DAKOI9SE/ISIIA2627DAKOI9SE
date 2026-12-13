@@ -30,18 +30,30 @@ public class Modelo3DForPurchaseDTO
 
     public override bool Equals(object? obj)
     {
-        return obj is Modelo3DForPurchaseDTO dto
-            && Id == dto.Id
-            && Nombre == dto.Nombre
-            && Categoria == dto.Categoria
-            && Formato == dto.Formato
-            && Precio == dto.Precio
-            && Licencias.SequenceEqual(dto.Licencias);
+        return obj is Modelo3DForPurchaseDTO other
+            && Id == other.Id
+            && Nombre == other.Nombre
+            && Categoria == other.Categoria
+            && Formato == other.Formato
+            && Precio == other.Precio
+            && Licencias.SequenceEqual(other.Licencias);
     }
 
     public override int GetHashCode()
     {
-        return HashCode.Combine(
-            Id, Nombre, Categoria, Formato, Precio);
+        var hash = new HashCode();
+
+        hash.Add(Id);
+        hash.Add(Nombre);
+        hash.Add(Categoria);
+        hash.Add(Formato);
+        hash.Add(Precio);
+
+        foreach (var licencia in Licencias)
+        {
+            hash.Add(licencia);
+        }
+
+        return hash.ToHashCode();
     }
 }

@@ -30,20 +30,12 @@ public class ComprasModelo3DDetailsController_test : AppForSEII4SqliteUT
     private void SeedDatabase()
     {
         var dragon = new Modelo3D(
-            1,
-            "Dragon Medieval",
-            "Miniaturas",
-            FormatoModelo3D.STL,
-            9.99m
-        );
+            1, "Dragon Medieval", "Miniaturas",
+            FormatoModelo3D.STL, 9.99m);
 
         var torre = new Modelo3D(
-            2,
-            "Torre Medieval",
-            "Arquitectura",
-            FormatoModelo3D.OBJ,
-            14.99m
-        );
+            2, "Torre Medieval", "Arquitectura",
+            FormatoModelo3D.OBJ, 14.99m);
 
         var compra = new CompraModelo3D(
             1,
@@ -58,21 +50,13 @@ public class ComprasModelo3DDetailsController_test : AppForSEII4SqliteUT
         );
 
         var lineaDragon = new LineaCompraModelo(
-            1,
-            2,
-            9.99m,
-            19.98m
-        );
+            1, 2, 9.99m, 19.98m);
 
         lineaDragon.Modelo3D = dragon;
         lineaDragon.CompraModelo3D = compra;
 
         var lineaTorre = new LineaCompraModelo(
-            2,
-            1,
-            14.99m,
-            14.99m
-        );
+            2, 1, 14.99m, 14.99m);
 
         lineaTorre.Modelo3D = torre;
         lineaTorre.CompraModelo3D = compra;
@@ -96,23 +80,12 @@ public class ComprasModelo3DDetailsController_test : AppForSEII4SqliteUT
         var lineasEsperadas = new List<LineaCompraModeloDetailDTO>
         {
             new LineaCompraModeloDetailDTO(
-                1,
-                "Dragon Medieval",
-                "Miniaturas",
-                FormatoModelo3D.STL,
-                2,
-                9.99m,
-                19.98m
-            ),
+                1, "Dragon Medieval", "Miniaturas",
+                FormatoModelo3D.STL, 2, 9.99m, 19.98m),
+
             new LineaCompraModeloDetailDTO(
-                2,
-                "Torre Medieval",
-                "Arquitectura",
-                FormatoModelo3D.OBJ,
-                1,
-                14.99m,
-                14.99m
-            )
+                2, "Torre Medieval", "Arquitectura",
+                FormatoModelo3D.OBJ, 1, 14.99m, 14.99m)
         };
 
         var expectedResult = new CompraModelo3DDetailDTO(
@@ -164,7 +137,7 @@ public class ComprasModelo3DDetailsController_test : AppForSEII4SqliteUT
     public async Task GetPurchase_BDVacia_DevuelveNotFound()
     {
         // Arrange
-        // No se inserta ninguna compra.
+        // No se insertan compras.
 
         // Act
         var result = await _controller.GetPurchase(1);
