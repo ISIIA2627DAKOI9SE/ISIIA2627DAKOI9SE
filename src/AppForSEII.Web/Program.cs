@@ -79,6 +79,7 @@ string? URI2API = builder.Configuration.GetValue(typeof(string), "AppForSEIIAPIC
 builder.Services.AddScoped<AppForSEIIAPIClient>(_ => new AppForSEIIAPIClient(new HttpClient()) { BaseUrl = URI2API });
 builder.Services.AddScoped<IAppForSEIIAPIClient>(sp => sp.GetRequiredService<AppForSEIIAPIClient>());
 builder.Services.AddScoped<AppForSEII.Web.ReservaStateContainer>();
+builder.Services.AddScoped<AppForSEII.Web.CompraAccesorioStateContainer>();   
 
 var app = builder.Build();
 
