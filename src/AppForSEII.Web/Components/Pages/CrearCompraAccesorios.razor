@@ -1,0 +1,297 @@
+@page "/comprasaccesorios/crear"
+@using System.Text.Json
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@using System.Net.Http
+@attribute [Authorize]
+@inject IAppForSEIIAPIClient Api
+@inject CompraAccesorioStateContainer Carrito
+@inject AuthenticationStateProvider EstadoAutenticacion
+@inject NavigationManager Navigation
+
+<h1>Finalizar compra de accesorios</h1>
+
+@if (Carrito.Lineas.Count == 0)
+{
+    <p id="carrito-vacio" class="alert alert-info">
+        Añade al menos un accesorio al carrito para poder comprar.
+    </p>
+
+    <a class="btn btn-outline-primary" href="/comprasaccesorios/seleccionar">Volver al catálogo</a>
+}
+else
+{
+    <h2 class="h4">Accesorios seleccionados</h2>
+
+    <div class="table-responsive">
+        <table id="tabla-confirmar-compra" class="table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Nombre</th>
+                    <th scope="col">Categoría</th>
+                    <th scope="col">Compatibilidad</th>
+                    <th scope="col">Cantidad</th>
+                    <th scope="col">Precio por unidad</th>
+                    <th scope="col">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var linea in Carrito.Lineas)
+                {
+                    var accesorio = linea.Accesorio;
+
+                    <tr @key="accesorio.Id">
+                        <td>@accesorio.Nombre</td>
+                        <td>@TextosCompraAccesorio.Categoria(accesorio.Categoria)</td>
+                        <td>@accesorio.Compatibilidad</td>
+                        <td>
+                            @* FA 5: el cliente puede modificar las unidades y se recalculan los importes *@
+                            <input id="@($"cantidad-{accesorio.Id}")" type="number" min="1"
+                                   max="@accesorio.CantidadDisponible"
+                                   aria-label="@($"Cantidad de {accesorio.Nombre}")"
+                                   class="form-control form-control-sm"
+                                   value="@TextoCantidad(linea)" disabled="@enviando"
+                                   @oninput="e => CambiarCantidad(linea, e.Value?.ToString())" />
+                            @if (erroresCantidad.TryGetValue(accesorio.Id, out var mensaje))
+                            {
+                                <div id="@($"error-cantidad-{accesorio.Id}")" class="text-danger small">@mensaje</div>
+                            }
+                        </td>
+                        <td>@TextosCompraAccesorio.Precio(linea.PrecioUnidad)</td>
+                        <td>@TextosCompraAccesorio.Precio(linea.Subtotal)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p id="total-confirmar-compra">
+        <strong>Total:</strong> @TextosCompraAccesorio.Precio(Carrito.Total)
+    </p>
+
+    <h2 class="h4">Datos de envío y pago</h2>
+
+    @if (errores.Count > 0)
+    {
+        <div id="errores-crear-compra" class="alert alert-danger" role="alert">
+            <ul class="mb-0">
+                @foreach (var error in errores)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        </div>
+    }
+
+    @* FA 7.1: DataAnnotationsValidator muestra los campos obligatorios sin perder lo escrito *@
+    <EditForm Model="@Datos" OnValidSubmit="ConfirmarCompraAsync">
+        <DataAnnotationsValidator />
+
+        <fieldset disabled="@enviando">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label for="nombre-cliente" class="form-label">Nombre</label>
+                    <InputText id="nombre-cliente" class="form-control" @bind-Value="Datos.Nombre" />
+                    <ValidationMessage For="@(() => Datos.Nombre)" />
+                </div>
+
+                <div class="col-md-6">
+                    <label for="apellidos-cliente" class="form-label">Apellidos</label>
+                    <InputText id="apellidos-cliente" class="form-control" @bind-Value="Datos.Apellidos" />
+                    <ValidationMessage For="@(() => Datos.Apellidos)" />
+                </div>
+
+                <div class="col-md-6">
+                    <label for="direccion-envio" class="form-label">Dirección de envío</label>
+                    <InputText id="direccion-envio" class="form-control" @bind-Value="Datos.DireccionEnvio" />
+                    <ValidationMessage For="@(() => Datos.DireccionEnvio)" />
+                </div>
+
+                <div class="col-md-6">
+                    <label for="telefono-cliente" class="form-label">Número de teléfono</label>
+                    <InputText id="telefono-cliente" type="tel" class="form-control" @bind-Value="Datos.Telefono" />
+                    <ValidationMessage For="@(() => Datos.Telefono)" />
+                </div>
+
+                <div class="col-md-6">
+                    <label for="metodo-pago" class="form-label">Método de pago</label>
+                    <InputSelect id="metodo-pago" class="form-select" @bind-Value="Datos.MetodoPago">
+                        <option value="">Selecciona un método</option>
+                        <option value="@MetodoPago.TarjetaCredito">Tarjeta de crédito</option>
+                        <option value="@MetodoPago.PayPal">PayPal</option>
+                        <option value="@MetodoPago.Bizum">Bizum</option>
+                    </InputSelect>
+                    <ValidationMessage For="@(() => Datos.MetodoPago)" />
+                </div>
+            </div>
+
+            <div class="d-flex gap-2 mt-4">
+                <button id="confirmar-compra" type="submit" class="btn btn-primary">
+                    @(enviando ? "Procesando…" : "Confirmar y pagar")
+                </button>
+
+                @if (!enviando)
+                {
+                    @* FA 7.2: vuelve al catálogo conservando carrito y datos (StateContainer) *@
+                    <a id="modificar-seleccion" class="btn btn-outline-secondary"
+                       href="/comprasaccesorios/seleccionar">
+                        Modificar accesorios
+                    </a>
+                }
+            </div>
+        </fieldset>
+    </EditForm>
+}
+
+@code {
+    private List<string> errores = new();
+    private readonly Dictionary<int, string> cantidades = new();
+    private readonly Dictionary<int, string> erroresCantidad = new();
+    private bool enviando;
+    private DatosCompraAccesorio Datos => Carrito.Datos;
+
+    private string TextoCantidad(LineaCompraAccesorioSeleccionada linea) =>
+        cantidades.TryGetValue(linea.Accesorio.Id, out var texto) ? texto : linea.Cantidad.ToString();
+
+    private void CambiarCantidad(LineaCompraAccesorioSeleccionada linea, string? texto)
+    {
+        var id = linea.Accesorio.Id;
+        cantidades[id] = texto ?? string.Empty;
+
+        if (!int.TryParse(texto, out var cantidad))
+        {
+            erroresCantidad[id] = "Introduce un número de unidades válido.";
+            return;
+        }
+
+        var mensaje = CompraAccesorioStateContainer.ValidarCantidad(linea.Accesorio, cantidad);
+        if (mensaje is null)
+        {
+            linea.Cantidad = cantidad;
+            erroresCantidad.Remove(id);
+        }
+        else
+        {
+            erroresCantidad[id] = mensaje;
+        }
+    }
+
+    private async Task ConfirmarCompraAsync()
+    {
+        if (enviando || Carrito.Lineas.Count == 0 || Datos.MetodoPago is not MetodoPago pago)
+            return;
+
+        errores.Clear();
+        if (erroresCantidad.Count > 0)
+        {
+            errores.Add("Corrige las unidades de los accesorios marcados antes de confirmar.");
+            return;
+        }
+
+        enviando = true;
+
+        try
+        {
+            var estado = await EstadoAutenticacion.GetAuthenticationStateAsync();
+            var identidad = estado.User.Identity;
+
+            if (identidad?.IsAuthenticated != true || string.IsNullOrWhiteSpace(identidad.Name))
+            {
+                errores.Add("Inicia sesión para confirmar la compra.");
+                return;
+            }
+
+            var solicitud = new CompraAccesorioParaCrearDTO
+            {
+                ClienteId = identidad.Name,
+                NombreCliente = Datos.Nombre.Trim(),
+                ApellidosCliente = Datos.Apellidos.Trim(),
+                DireccionEnvio = Datos.DireccionEnvio.Trim(),
+                NumeroTelefono = Datos.Telefono.Trim(),
+                MetodoPago = pago,
+                LineasCompraAccesorio = Carrito.Lineas.Select(linea => new LineaCompraAccesorioDTO
+                {
+                    AccesorioId = linea.Accesorio.Id,
+                    Cantidad = linea.Cantidad
+                }).ToList()
+            };
+
+            var compra = await Api.CreateCompraAccesorioAsync(solicitud);
+            Carrito.Limpiar();
+            Navigation.NavigateTo($"/comprasaccesorios/detalle/{compra.Id}");
+        }
+        catch (ApiException ex) when (ex.StatusCode == 400)
+        {
+            // El cliente NSwag deserializa el 400 en ProblemDetails y guarda los campos en AdditionalProperties
+            var cuerpo = ex switch
+            {
+                ApiException<ProblemDetails> problema when problema.Result is not null =>
+                    Newtonsoft.Json.JsonConvert.SerializeObject(problema.Result.AdditionalProperties),
+                ApiException<ValidationProblemDetails> validacion when validacion.Result?.Errors is not null =>
+                    Newtonsoft.Json.JsonConvert.SerializeObject(validacion.Result.Errors),
+                _ => ex.Response
+            };
+            var erroresApi = LeerErrores(cuerpo);
+
+            // FA 7.3: falta stock -> se notifican los accesorios afectados y se vuelve al paso 4
+            var erroresStock = erroresApi
+                .Where(par => par.Campo is "Cantidad" or "AccesorioId")
+                .Select(par => par.Mensaje).Distinct().ToList();
+
+            if (erroresStock.Count > 0)
+            {
+                Carrito.AvisosStock.Clear();
+                Carrito.AvisosStock.AddRange(erroresStock);
+                Navigation.NavigateTo("/comprasaccesorios/seleccionar");
+                return;
+            }
+
+            errores = erroresApi.Select(par => par.Mensaje).Distinct().ToList();
+            if (errores.Count == 0)
+                errores.Add("Revisa los datos de la compra e inténtalo de nuevo.");
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            errores.Add("No se pudo confirmar la compra. Se han conservado los datos del formulario.");
+        }
+        finally
+        {
+            enviando = false;
+        }
+    }
+
+    /// Lee los errores del 400 de la API. BadRequest(ModelState) devuelve {"Campo":["msg"]}
+    /// y ValidationProblem devuelve {"errors":{"Campo":["msg"]}}: se aceptan los dos formatos.
+    private static List<(string Campo, string Mensaje)> LeerErrores(string? respuesta)
+    {
+        var resultado = new List<(string, string)>();
+        if (string.IsNullOrWhiteSpace(respuesta))
+            return resultado;
+
+        try
+        {
+            using var json = JsonDocument.Parse(respuesta);
+            var raiz = json.RootElement;
+            if (raiz.ValueKind != JsonValueKind.Object)
+                return resultado;
+
+            var errores = raiz.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Object
+                ? errors
+                : raiz;
+
+            foreach (var campo in errores.EnumerateObject())
+            {
+                if (campo.Value.ValueKind != JsonValueKind.Array)
+                    continue;
+
+                foreach (var mensaje in campo.Value.EnumerateArray())
+                    resultado.Add((campo.Name, mensaje.GetString() ?? string.Empty));
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return resultado;
+    }
+}
