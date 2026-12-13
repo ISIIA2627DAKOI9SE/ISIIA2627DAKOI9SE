@@ -21,8 +21,7 @@ public class SeleccionarImpresoras_PO : PageObject
 
     public void AbrirDesdeMenu()
     {
-        WaitForBeingClickable(_menuReservarBy);
-        _driver.FindElement(_menuReservarBy).Click();
+        Pulsar(_menuReservarBy);
         WaitForBeingVisible(_tablaImpresorasBy);
     }
 
@@ -34,8 +33,7 @@ public class SeleccionarImpresoras_PO : PageObject
         SelectElement selectElement = new SelectElement(_driver.FindElement(_filtroTipoBy));
         selectElement.SelectByText(tipo);
 
-        WaitForBeingClickable(_buscarBy);
-        _driver.FindElement(_buscarBy).Click();
+        Pulsar(_buscarBy);
         //esperamos 2 segundos a que se recargue la tabla con la respuesta de la API
         System.Threading.Thread.Sleep(2000);
     }
@@ -43,21 +41,20 @@ public class SeleccionarImpresoras_PO : PageObject
     public void Anadir(string impresora)
     {
         By boton = BotonDeImpresora("tabla-impresoras", impresora);
-        WaitForBeingClickable(boton);
-        _driver.FindElement(boton).Click();
+        Pulsar(boton);
+        //esperamos a que la impresora aparezca en el carrito antes de seguir
+        WaitForBeingVisible(By.XPath($"//table[@id='tabla-carrito']//tr[td[1]='{impresora}']"));
     }
 
     public void Quitar(string impresora)
     {
         By boton = BotonDeImpresora("tabla-carrito", impresora);
-        WaitForBeingClickable(boton);
-        _driver.FindElement(boton).Click();
+        Pulsar(boton);
     }
 
     public void Reservar()
     {
-        WaitForBeingClickable(_reservarBy);
-        _driver.FindElement(_reservarBy).Click();
+        Pulsar(_reservarBy);
     }
 
     public bool CheckListaImpresoras(List<string[]> impresorasEsperadas)
@@ -86,6 +83,22 @@ public class SeleccionarImpresoras_PO : PageObject
     {
         WaitForBeingVisible(_reservarBy);
         return !_driver.FindElement(_reservarBy).Enabled;
+    }
+
+    //si Blazor está recolocando la página, otro elemento puede tapar el botón un instante:
+    //se reintenta el clic hasta que se pueda pulsar (máximo 30 segundos)
+    private void Pulsar(By botonBy)
+    {
+        WaitForBeingClickable(botonBy);
+        var wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(30));
+        wait.IgnoreExceptionTypes(typeof(ElementClickInterceptedException), typeof(StaleElementReferenceException));
+        wait.Until(d =>
+        {
+            IWebElement boton = d.FindElement(botonBy);
+            ((IJavaScriptExecutor)d).ExecuteScript("arguments[0].scrollIntoView({block: 'center'});", boton);
+            boton.Click();
+            return true;
+        });
     }
 
     private static By BotonDeImpresora(string tabla, string impresora) =>
