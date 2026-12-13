@@ -1,0 +1,360 @@
+
+@page "/compras-modelos3d/crear"
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Configuration
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject CompraModelo3DAPIClient Api
+@inject NavigationManager Navigation
+
+<h1>Crear compra de modelos 3D</h1>
+
+@if (!string.IsNullOrEmpty(error))
+{
+    <div id="error-compra" class="alert alert-danger" role="alert">
+        @error
+    </div>
+}
+
+<h2>Modelos disponibles</h2>
+
+<div class="row mb-3">
+    <div class="col-md-5">
+        <label for="filtro-nombre">Nombre</label>
+        <input id="filtro-nombre" class="form-control"
+               @bind="nombre" />
+    </div>
+
+    <div class="col-md-5">
+        <label for="filtro-categoria">Categoría</label>
+        <input id="filtro-categoria" class="form-control"
+               @bind="categoria" />
+    </div>
+
+    <div class="col-md-2 d-flex align-items-end">
+        <button id="buscar-modelos" class="btn btn-primary"
+                @onclick="CargarModelos">
+            Buscar
+        </button>
+    </div>
+</div>
+
+@if (cargando)
+{
+    <p>Cargando modelos...</p>
+}
+else if (modelos.Count == 0)
+{
+    <p>No se encontraron modelos 3D.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table id="tabla-modelos" class="table table-hover">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Categoría</th>
+                    <th>Formato</th>
+                    <th>Licencias</th>
+                    <th>Precio</th>
+                    <th>Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var modelo in modelos)
+                {
+                    <tr>
+                        <td>@modelo.Nombre</td>
+                        <td>@modelo.Categoria</td>
+                        <td>@modelo.Formato</td>
+                        <td>@string.Join(", ", modelo.Licencias ?? new List<string>())</td>
+                        <td>@Precio(modelo.Precio)</td>
+                        <td>
+                            <button id="@($"anadir-{modelo.Id}")"
+                                    class="btn btn-outline-primary"
+                                    disabled="@carrito.Any(x => x.Modelo.Id == modelo.Id)"
+                                    @onclick="() => AnadirModelo(modelo)">
+                                Añadir
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<h2>Carrito de compra</h2>
+
+@if (carrito.Count == 0)
+{
+    <p>No has seleccionado ningún modelo.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table id="tabla-carrito" class="table">
+            <thead>
+                <tr>
+                    <th>Modelo</th>
+                    <th>Precio unitario</th>
+                    <th>Cantidad de licencias</th>
+                    <th>Subtotal</th>
+                    <th>Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var linea in carrito)
+                {
+                    <tr>
+                        <td>@linea.Modelo.Nombre</td>
+                        <td>@Precio(linea.Modelo.Precio)</td>
+                        <td>
+                            <input id="@($"cantidad-{linea.Modelo.Id}")"
+                                   type="number"
+                                   min="1"
+                                   class="form-control cantidad"
+                                   @bind="linea.Cantidad" />
+                        </td>
+                        <td>@Precio(linea.Modelo.Precio * linea.Cantidad)</td>
+                        <td>
+                            <button id="@($"eliminar-{linea.Modelo.Id}")"
+                                    class="btn btn-outline-danger"
+                                    @onclick="() => EliminarModelo(linea)">
+                                Eliminar
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p id="total-compra" class="total-compra">
+        Total: @Precio(Total)
+    </p>
+}
+
+<h2>Datos del cliente</h2>
+
+<EditForm Model="@compra" OnSubmit="ConfirmarCompra">
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="nombre-cliente">Nombre</label>
+            <InputText id="nombre-cliente"
+                       class="form-control"
+                       @bind-Value="compra.NombreCliente" />
+        </div>
+
+        <div class="col-md-6 mb-3">
+            <label for="apellidos-cliente">Apellidos</label>
+            <InputText id="apellidos-cliente"
+                       class="form-control"
+                       @bind-Value="compra.ApellidosCliente" />
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label for="correo-electronico">Correo electrónico</label>
+        <InputText id="correo-electronico"
+                   type="email"
+                   class="form-control"
+                   @bind-Value="compra.CorreoElectronico" />
+    </div>
+
+    <div class="mb-3">
+        <label for="direccion-facturacion">Dirección de facturación</label>
+        <InputText id="direccion-facturacion"
+                   class="form-control"
+                   @bind-Value="compra.DireccionFacturacion" />
+    </div>
+
+    <div class="mb-3">
+        <label for="descripcion">Descripción (opcional)</label>
+        <InputTextArea id="descripcion"
+                       class="form-control"
+                       @bind-Value="compra.Descripcion" />
+    </div>
+
+    <div class="mb-3">
+        <label for="metodo-pago">Método de pago</label>
+        <InputSelect id="metodo-pago"
+                     class="form-select"
+                     @bind-Value="compra.MetodoPago">
+
+            <option value="@MetodoPago.TarjetaCredito">
+                Tarjeta de crédito
+            </option>
+
+            <option value="@MetodoPago.PayPal">
+                PayPal
+            </option>
+
+        </InputSelect>
+    </div>
+
+    <button id="confirmar-compra"
+            type="submit"
+            class="btn btn-success"
+            disabled="@enviando">
+
+        @(enviando ? "Procesando compra..." : "Confirmar compra")
+
+    </button>
+
+    <a href="/" class="btn btn-outline-secondary">
+        Cancelar
+    </a>
+
+</EditForm>
+
+@code {
+    
+    private List<Modelo3DForPurchaseDTO> modelos = new();
+    private List<LineaCarrito> carrito = new();
+
+    private string nombre = "";
+    private string categoria = "";
+    private string? error;
+
+    private bool cargando = true;
+    private bool enviando = false;
+
+    private CompraModelo3DForCreateDTO compra = new()
+    {
+        NombreCliente = "",
+        ApellidosCliente = "",
+        CorreoElectronico = "",
+        DireccionFacturacion = "",
+        Descripcion = "",
+        MetodoPago = MetodoPago.TarjetaCredito,
+        Lineas = new List<LineaCompraModeloForCreateDTO>()
+    };
+
+    private double Total =>
+        carrito.Sum(x => x.Modelo.Precio * x.Cantidad);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarModelos();
+    }
+
+    private async Task CargarModelos()
+    {
+        cargando = true;
+        error = null;
+
+        try
+        {
+            var resultado = await Api.GetModelsForPurchaseAsync(
+                nombre, categoria);
+
+            modelos = resultado.ToList();
+        }
+        catch (Exception ex)
+{
+    error = $"{ex.GetType().Name}: {ex.Message}";
+}
+
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private void AnadirModelo(Modelo3DForPurchaseDTO modelo)
+    {
+        if (!carrito.Any(x => x.Modelo.Id == modelo.Id))
+        {
+            carrito.Add(new LineaCarrito
+            {
+                Modelo = modelo,
+                Cantidad = 1
+            });
+        }
+    }
+
+    private void EliminarModelo(LineaCarrito linea)
+    {
+        carrito.Remove(linea);
+    }
+
+    private async Task ConfirmarCompra()
+    {
+        if (enviando)
+            return;
+
+        error = null;
+
+        if (carrito.Count == 0)
+        {
+            error = "Debes seleccionar al menos un modelo 3D.";
+            return;
+        }
+
+        if (carrito.Any(x => x.Cantidad <= 0))
+        {
+            error = "Las cantidades de licencias deben ser positivas.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(compra.NombreCliente) ||
+            string.IsNullOrWhiteSpace(compra.ApellidosCliente) ||
+            string.IsNullOrWhiteSpace(compra.CorreoElectronico) ||
+            string.IsNullOrWhiteSpace(compra.DireccionFacturacion))
+        {
+            error = "Debes completar todos los datos obligatorios.";
+            return;
+        }
+
+        if (!new System.ComponentModel.DataAnnotations.EmailAddressAttribute()
+            .IsValid(compra.CorreoElectronico))
+        {
+            error = "Introduce un correo electrónico válido.";
+            return;
+        }
+
+        compra.Lineas = carrito.Select(x =>
+            new LineaCompraModeloForCreateDTO
+            {
+                Modelo3DId = x.Modelo.Id,
+                CantidadLicencias = x.Cantidad
+            }).ToList();
+
+        enviando = true;
+
+        try
+        {
+            var resultado = await Api.CreatePurchaseAsync(compra);
+
+            Navigation.NavigateTo(
+                $"/compras-modelos3d/detalle/{resultado.Id}");
+        }
+        catch (ApiException ex) when (ex.StatusCode == 400)
+        {
+            error = "No se pudo crear la compra. Revisa los datos introducidos.";
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            error = "No se pudo completar la compra. Inténtalo de nuevo.";
+        }
+        finally
+        {
+            enviando = false;
+        }
+    }
+
+    private static string Precio(double precio)
+    {
+        return $"{precio:0.00} €";
+    }
+
+    private class LineaCarrito
+    {
+        public Modelo3DForPurchaseDTO Modelo { get; set; } = new();
+        public int Cantidad { get; set; } = 1;
+    }
+}

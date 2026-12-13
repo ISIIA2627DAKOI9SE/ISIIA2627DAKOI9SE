@@ -6,6 +6,7 @@ using AppForSEII.Web.Components;
 using AppForSEII.Web.Components.Account;
 using AppForSEII.Web.Data;
 using AppForSEII.Web.API;
+using AppForSEII.Web;
 
 
 
@@ -18,6 +19,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<IdentityRedirectManager>();
 builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
+
 
 builder.Services.AddAuthentication(options =>
     {
@@ -78,6 +80,7 @@ string? URI2API = builder.Configuration.GetValue(typeof(string), "AppForSEIIAPIC
 //the environment variable URI2API is defined in appsettings.json
 builder.Services.AddScoped<AppForSEIIAPIClient>(_ => new AppForSEIIAPIClient(new HttpClient()) { BaseUrl = URI2API });
 builder.Services.AddScoped<IAppForSEIIAPIClient>(sp => sp.GetRequiredService<AppForSEIIAPIClient>());
+builder.Services.AddScoped<CompraModelo3DAPIClient>();
 builder.Services.AddScoped<AppForSEII.Web.ReservaStateContainer>();
 builder.Services.AddScoped<AppForSEII.Web.CompraAccesorioStateContainer>();   
 
