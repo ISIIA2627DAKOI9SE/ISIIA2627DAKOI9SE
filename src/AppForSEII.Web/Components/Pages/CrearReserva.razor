@@ -50,8 +50,7 @@ else
                         <td>
                             <select id="@($"duracion-{impresora.Id}")"
                                     aria-label="@($"Duración de {impresora.Nombre}")"
-                                    class="form-select" @bind="linea.Duracion"
-                                    disabled="@enviando">
+                                    class="form-select" @bind="linea.Duracion">
                                 @foreach (var duracion in Enum.GetValues<TiempoReserva>())
                                 {
                                     <option value="@duracion">@TextoDuracion(duracion)</option>
@@ -86,86 +85,68 @@ else
     <EditForm Model="@Datos" OnValidSubmit="ConfirmarReservaAsync">
         <DataAnnotationsValidator />
 
-        <fieldset disabled="@enviando">
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label for="nombre-cliente" class="form-label">Nombre</label>
-                    <InputText id="nombre-cliente" class="form-control" @bind-Value="Datos.Nombre" />
-                    <ValidationMessage For="@(() => Datos.Nombre)" />
-                </div>
-
-                <div class="col-md-6">
-                    <label for="apellidos-cliente" class="form-label">Apellidos</label>
-                    <InputText id="apellidos-cliente" class="form-control" @bind-Value="Datos.Apellidos" />
-                    <ValidationMessage For="@(() => Datos.Apellidos)" />
-                </div>
-
-                <div class="col-md-6">
-                    <label for="direccion-facturacion" class="form-label">Dirección de facturación</label>
-                    <InputText id="direccion-facturacion" class="form-control" @bind-Value="Datos.Direccion" />
-                    <ValidationMessage For="@(() => Datos.Direccion)" />
-                </div>
-
-                <div class="col-md-6">
-                    <label for="metodo-pago" class="form-label">Método de pago</label>
-                    <InputSelect id="metodo-pago" class="form-select" @bind-Value="Datos.MetodoPago">
-                        <option value="">Selecciona un método</option>
-                        <option value="@MetodoPago.TarjetaCredito">Tarjeta de crédito</option>
-                        <option value="@MetodoPago.PayPal">PayPal</option>
-                        <option value="@MetodoPago.Bizum">Bizum</option>
-                    </InputSelect>
-                    <ValidationMessage For="@(() => Datos.MetodoPago)" />
-                </div>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="nombre-cliente" class="form-label">Nombre</label>
+                <InputText id="nombre-cliente" class="form-control" @bind-Value="Datos.Nombre" />
+                <ValidationMessage For="@(() => Datos.Nombre)" />
             </div>
 
-            <div class="d-flex gap-2 mt-4">
-                <button id="confirmar-reserva" type="submit" class="btn btn-primary">
-                    @(enviando ? "Guardando…" : "Confirmar reserva")
-                </button>
-
-                @if (!enviando)
-                {
-                    <a id="modificar-seleccion" class="btn btn-outline-secondary"
-                       href="/reservas/seleccionar">
-                        Modificar selección
-                    </a>
-                }
+            <div class="col-md-6">
+                <label for="apellidos-cliente" class="form-label">Apellidos</label>
+                <InputText id="apellidos-cliente" class="form-control" @bind-Value="Datos.Apellidos" />
+                <ValidationMessage For="@(() => Datos.Apellidos)" />
             </div>
-        </fieldset>
+
+            <div class="col-md-6">
+                <label for="direccion-facturacion" class="form-label">Dirección de facturación</label>
+                <InputText id="direccion-facturacion" class="form-control" @bind-Value="Datos.Direccion" />
+                <ValidationMessage For="@(() => Datos.Direccion)" />
+            </div>
+
+            <div class="col-md-6">
+                <label for="metodo-pago" class="form-label">Método de pago</label>
+                <InputSelect id="metodo-pago" class="form-select" @bind-Value="Datos.MetodoPago">
+                    <option value="">Selecciona un método</option>
+                    <option value="@MetodoPago.TarjetaCredito">Tarjeta de crédito</option>
+                    <option value="@MetodoPago.PayPal">PayPal</option>
+                    <option value="@MetodoPago.Bizum">Bizum</option>
+                </InputSelect>
+                <ValidationMessage For="@(() => Datos.MetodoPago)" />
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+            <button id="confirmar-reserva" type="submit" class="btn btn-primary">
+                Confirmar reserva
+            </button>
+
+            <a id="modificar-seleccion" class="btn btn-outline-secondary"
+               href="/reservas/seleccionar">
+                Modificar selección
+            </a>
+        </div>
     </EditForm>
 }
 
 @code {
     private List<string> errores = new();
-    private bool enviando;
     private DatosReserva Datos => Carrito.Datos;
 
     private async Task ConfirmarReservaAsync()
     {
-        if (enviando || Carrito.Lineas.Count == 0 || Datos.MetodoPago is not MetodoPago pago)
-            return;
-
-        enviando = true;
         errores.Clear();
+        var estado = await EstadoAutenticacion.GetAuthenticationStateAsync();
 
         try
         {
-            var estado = await EstadoAutenticacion.GetAuthenticationStateAsync();
-            var identidad = estado.User.Identity;
-
-            if (identidad?.IsAuthenticated != true || string.IsNullOrWhiteSpace(identidad.Name))
-            {
-                errores.Add("Inicia sesión para confirmar la reserva.");
-                return;
-            }
-
             var solicitud = new ReservaCrearDTO
             {
-                ClienteUserName = identidad.Name,
-                NombreCliente = Datos.Nombre.Trim(),
-                ApellidosCliente = Datos.Apellidos.Trim(),
-                DireccionFacturacion = Datos.Direccion.Trim(),
-                MetodoPago = pago,
+                ClienteUserName = estado.User.Identity?.Name ?? "",
+                NombreCliente = Datos.Nombre,
+                ApellidosCliente = Datos.Apellidos,
+                DireccionFacturacion = Datos.Direccion,
+                MetodoPago = Datos.MetodoPago!.Value,
                 LineasReserva = Carrito.Lineas.Select(linea => new LineaReservaCrearDTO
                 {
                     Impresora3DId = linea.Impresora.Id,
@@ -179,48 +160,12 @@ else
         }
         catch (ApiException<ValidationProblemDetails> ex)
         {
-            var erroresApi = ex.Result?.Errors;
-            if (erroresApi?.Keys.Any(clave =>
-                string.Equals(clave, nameof(ReservaCrearDTO.LineasReserva), StringComparison.OrdinalIgnoreCase)) == true
-                && await RetirarImpresorasNoDisponiblesAsync())
-            {
-                Navigation.NavigateTo("/reservas/seleccionar?faltanImpresoras=true");
-                return;
-            }
-
-            errores = erroresApi?.Values.SelectMany(mensajes => mensajes)
-                .Distinct().ToList() ?? new List<string>();
-
-            if (errores.Count == 0)
-                errores.Add("Revisa los datos de la reserva e inténtalo de nuevo.");
+            //errores de validación (400) devueltos por la API
+            errores = ex.Result.Errors.Values.SelectMany(mensajes => mensajes).ToList();
         }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        catch (ApiException)
         {
-            errores.Add("No se pudo confirmar la reserva. Se han conservado los datos del formulario.");
-        }
-        finally
-        {
-            enviando = false;
-        }
-    }
-
-    private async Task<bool> RetirarImpresorasNoDisponiblesAsync()
-    {
-        try
-        {
-            var catalogo = await Api.GetImpresorasParaReservaAsync("", null);
-            var idsDisponibles = catalogo.Select(impresora => impresora.Id).ToHashSet();
-            var idsNoDisponibles = Carrito.Lineas.Select(linea => linea.Impresora.Id)
-                .Where(id => !idsDisponibles.Contains(id)).ToList();
-
-            foreach (var id in idsNoDisponibles)
-                Carrito.Quitar(id);
-
-            return idsNoDisponibles.Count > 0;
-        }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException)
-        {
-            return false;
+            errores.Add("No se pudo confirmar la reserva. Inténtalo de nuevo más tarde.");
         }
     }
 

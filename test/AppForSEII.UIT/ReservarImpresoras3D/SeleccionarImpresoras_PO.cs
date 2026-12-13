@@ -1,25 +1,19 @@
-using System.Globalization;
 using AppForSEII.UIT.Shared;
 
 namespace AppForSEII.UIT.ReservarImpresoras3D;
 
-public record ImpresoraVisible(string Nombre, string Modelo, string Tipo,
-    string Descripcion, decimal PrecioHora, decimal PrecioReserva);
-
-public record LineaCarritoVisible(string Impresora, string Duracion, decimal Subtotal);
-
 // Página de selección de impresoras: pasos 1 a 4 del caso de uso.
 public class SeleccionarImpresoras_PO : PageObject
 {
-    private readonly By _menuReservar = By.CssSelector("a[href='reservas/seleccionar']");
-    private readonly By _filtroNombre = By.Id("filtro-nombre");
-    private readonly By _filtroTipo = By.Id("filtro-tipo");
-    private readonly By _buscar = By.Id("buscar-impresoras");
-    private readonly By _filasCatalogo = By.CssSelector("#tabla-impresoras tbody tr");
-    private readonly By _filasCarrito = By.CssSelector("#tabla-carrito tbody tr");
-    private readonly By _sinResultados = By.Id("catalogo-sin-resultados");
-    private readonly By _total = By.Id("total-carrito");
-    private readonly By _reservar = By.Id("continuar-reserva");
+    private By _menuReservarBy = By.CssSelector("a[href='reservas/seleccionar']");
+    private By _filtroNombreBy = By.Id("filtro-nombre");
+    private By _filtroTipoBy = By.Id("filtro-tipo");
+    private By _buscarBy = By.Id("buscar-impresoras");
+    private By _tablaImpresorasBy = By.Id("tabla-impresoras");
+    private By _tablaCarritoBy = By.Id("tabla-carrito");
+    private By _sinResultadosBy = By.Id("catalogo-sin-resultados");
+    private By _totalBy = By.Id("total-carrito");
+    private By _reservarBy = By.Id("continuar-reserva");
 
     public SeleccionarImpresoras_PO(IWebDriver driver, ITestOutputHelper output) : base(driver, output)
     {
@@ -27,115 +21,86 @@ public class SeleccionarImpresoras_PO : PageObject
 
     public void AbrirDesdeMenu()
     {
-        Pulsar(_menuReservar);
-        WaitForBeingVisible(_filtroNombre);
+        Pulsar(_menuReservarBy);
+        WaitForBeingVisible(_tablaImpresorasBy);
     }
 
     public void Filtrar(string nombre, string tipo)
     {
-        // El nombre se actualiza en cada tecla (oninput): se repite hasta que Blazor conserva el texto completo.
-        Esperar(d =>
+        WaitForBeingVisible(_filtroNombreBy);
+        _driver.FindElement(_filtroNombreBy).SendKeys(nombre);
+
+        SelectElement selectElement = new SelectElement(_driver.FindElement(_filtroTipoBy));
+        selectElement.SelectByText(tipo);
+
+        Pulsar(_buscarBy);
+        //esperamos 2 segundos a que se recargue la tabla con la respuesta de la API
+        System.Threading.Thread.Sleep(2000);
+    }
+
+    public void Anadir(string impresora)
+    {
+        By boton = BotonDeImpresora("tabla-impresoras", impresora);
+        Pulsar(boton);
+        //esperamos a que la impresora aparezca en el carrito antes de seguir
+        WaitForBeingVisible(By.XPath($"//table[@id='tabla-carrito']//tr[td[1]='{impresora}']"));
+    }
+
+    public void Quitar(string impresora)
+    {
+        By boton = BotonDeImpresora("tabla-carrito", impresora);
+        Pulsar(boton);
+    }
+
+    public void Reservar()
+    {
+        Pulsar(_reservarBy);
+    }
+
+    public bool CheckListaImpresoras(List<string[]> impresorasEsperadas)
+    {
+        return CheckBodyTable(impresorasEsperadas, _tablaImpresorasBy);
+    }
+
+    public bool CheckCarrito(List<string[]> lineasEsperadas)
+    {
+        return CheckBodyTable(lineasEsperadas, _tablaCarritoBy);
+    }
+
+    public bool CheckTotal(string total)
+    {
+        WaitForBeingVisible(_totalBy);
+        return _driver.FindElement(_totalBy).Text.Contains(total);
+    }
+
+    public bool CheckAvisoSinImpresoras()
+    {
+        WaitForBeingVisible(_sinResultadosBy);
+        return _driver.FindElement(_sinResultadosBy).Displayed;
+    }
+
+    public bool CheckReservarDesactivado()
+    {
+        WaitForBeingVisible(_reservarBy);
+        return !_driver.FindElement(_reservarBy).Enabled;
+    }
+
+    //si Blazor está recolocando la página, otro elemento puede tapar el botón un instante:
+    //se reintenta el clic hasta que se pueda pulsar (máximo 30 segundos)
+    private void Pulsar(By botonBy)
+    {
+        WaitForBeingClickable(botonBy);
+        var wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(30));
+        wait.IgnoreExceptionTypes(typeof(ElementClickInterceptedException), typeof(StaleElementReferenceException));
+        wait.Until(d =>
         {
-            var campo = d.FindElement(_filtroNombre);
-            if (campo.GetDomProperty("value") == nombre)
-                return true;
-            campo.Clear();
-            campo.SendKeys(nombre);
-            return false;
+            IWebElement boton = d.FindElement(botonBy);
+            ((IJavaScriptExecutor)d).ExecuteScript("arguments[0].scrollIntoView({block: 'center'});", boton);
+            boton.Click();
+            return true;
         });
-        Esperar(d =>
-        {
-            var selector = new SelectElement(d.FindElement(_filtroTipo));
-            if (selector.SelectedOption.Text == tipo)
-                return true;
-            selector.SelectByText(tipo);
-            return false;
-        });
-        Pulsar(_buscar);
     }
-
-    public ImpresoraVisible[] LeerCatalogo(int cantidadEsperada)
-    {
-        if (cantidadEsperada == 0)
-        {
-            WaitForBeingVisible(_sinResultados);
-            return [];
-        }
-
-        // Se lee dentro de la espera: si Blazor vuelve a pintar la tabla a mitad de lectura, se reintenta.
-        return Esperar<ImpresoraVisible[]?>(d =>
-        {
-            var filas = d.FindElements(_filasCatalogo);
-            if (filas.Count != cantidadEsperada)
-                return null;
-            return filas.Select(fila =>
-            {
-                var celdas = fila.FindElements(By.TagName("td"));
-                return new ImpresoraVisible(celdas[0].Text, celdas[1].Text, celdas[2].Text, celdas[3].Text,
-                    Importe(celdas[4].Text), Importe(celdas[5].Text));
-            }).ToArray();
-        })!;
-    }
-
-    public bool MuestraAvisoSinImpresoras()
-    {
-        WaitForBeingVisible(_sinResultados);
-        return _driver.FindElement(_sinResultados).Displayed;
-    }
-
-    public void Anadir(string impresora) => Pulsar(BotonDeImpresora("tabla-impresoras", impresora));
-
-    public void Quitar(string impresora) => Pulsar(BotonDeImpresora("tabla-carrito", impresora));
-
-    public LineaCarritoVisible[] LeerCarrito(int cantidadEsperada)
-    {
-        return Esperar<LineaCarritoVisible[]?>(d =>
-        {
-            var filas = d.FindElements(_filasCarrito);
-            if (filas.Count != cantidadEsperada)
-                return null;
-            return filas.Select(fila =>
-            {
-                var celdas = fila.FindElements(By.TagName("td"));
-                return new LineaCarritoVisible(celdas[0].Text, celdas[1].Text, Importe(celdas[2].Text));
-            }).ToArray();
-        })!;
-    }
-
-    public decimal Total()
-    {
-        return (decimal)Esperar<object?>(d => Importe(d.FindElement(_total).Text))!;
-    }
-
-    public bool BotonReservarActivo()
-    {
-        return (bool)Esperar<object?>(d => d.FindElement(_reservar).Enabled)!;
-    }
-
-    public void Reservar() => Pulsar(_reservar);
 
     private static By BotonDeImpresora(string tabla, string impresora) =>
-        By.XPath($"//table[@id='{tabla}']//tr[td[1][normalize-space(.)='{impresora}']]//button");
-
-    // Espera de hasta 30 s que reintenta si Blazor sustituye el elemento mientras se usa.
-    private T Esperar<T>(Func<IWebDriver, T> condicion)
-    {
-        var espera = new WebDriverWait(_driver, TimeSpan.FromSeconds(30));
-        espera.IgnoreExceptionTypes(typeof(NoSuchElementException), typeof(StaleElementReferenceException),
-            typeof(ElementClickInterceptedException), typeof(FormatException));
-        return espera.Until(condicion);
-    }
-
-    private void Pulsar(By selector) => Esperar(d =>
-    {
-        var elemento = d.FindElement(selector);
-        if (!elemento.Displayed || !elemento.Enabled)
-            return false;
-        ((IJavaScriptExecutor)d).ExecuteScript("arguments[0].scrollIntoView({block: 'center'});", elemento);
-        elemento.Click();
-        return true;
-    });
-
-    private static decimal Importe(string texto) =>
-        decimal.Parse(texto.Split(':')[^1].Replace("€", "").Trim().Replace(',', '.'), CultureInfo.InvariantCulture);
+        By.XPath($"//table[@id='{tabla}']//tr[td[1]='{impresora}']//button");
 }
