@@ -17,4 +17,7 @@ public class Cliente : ApplicationUser
 
     public IList<CompraAccesorio> CompraAccesorios { get; set; }
         = new List<CompraAccesorio>();
+
+    public IList<ReservaImpresora> ReservasImpresora { get; set; }
+        = new List<ReservaImpresora>();
 }
