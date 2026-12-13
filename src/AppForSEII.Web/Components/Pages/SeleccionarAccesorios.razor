@@ -1,0 +1,235 @@
+@page "/comprasaccesorios/seleccionar"
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@using System.Net.Http
+@attribute [Authorize]
+@inject IAppForSEIIAPIClient Api
+@inject CompraAccesorioStateContainer Carrito
+@inject NavigationManager Navigation
+
+<h1>Comprar accesorios para impresión 3D</h1>
+
+@* FA 7.3: al volver desde la confirmación se avisa de los accesorios sin stock suficiente *@
+@if (Carrito.AvisosStock.Count > 0)
+{
+    <div id="aviso-stock-insuficiente" class="alert alert-warning" role="alert">
+        <p class="mb-1">No hay stock suficiente de algunos accesorios. Modifica las unidades y vuelve a finalizar la compra:</p>
+        <ul class="mb-0">
+            @foreach (var aviso in Carrito.AvisosStock)
+            {
+                <li>@aviso</li>
+            }
+        </ul>
+    </div>
+}
+
+@* FA 2.2: filtros por nombre y categoría *@
+<form class="row g-2 align-items-end mb-4"
+      @onsubmit="CargarAccesoriosAsync" @onsubmit:preventDefault>
+    <div class="col-sm-5">
+        <label for="filtro-nombre" class="form-label">Nombre</label>
+        <input id="filtro-nombre" class="form-control"
+               @bind="nombre" @bind:event="oninput" />
+    </div>
+
+    <div class="col-sm-4">
+        <label for="filtro-categoria" class="form-label">Categoría</label>
+        <select id="filtro-categoria" class="form-select" @bind="categoria">
+            <option value="">Todas</option>
+            @foreach (var opcion in Enum.GetValues<CategoriaAccesorio>())
+            {
+                <option value="@opcion">@TextosCompraAccesorio.Categoria(opcion)</option>
+            }
+        </select>
+    </div>
+
+    <div class="col-auto">
+        <button id="buscar-accesorios" type="submit" class="btn btn-primary" disabled="@cargando">
+            Buscar
+        </button>
+    </div>
+</form>
+
+@if (cargando)
+{
+    <p role="status">Cargando accesorios…</p>
+}
+else if (error is not null)
+{
+    <p class="alert alert-danger" role="alert">@error</p>
+}
+else if (accesorios.Count == 0)
+{
+    @* FA 2.1 (sin filtros) y FA 2.2 (filtros sin resultados) *@
+    <p id="catalogo-sin-resultados" class="alert alert-info">
+        @(SinFiltros
+            ? "No existen accesorios disponibles con stock en este momento."
+            : "No hay accesorios que coincidan con la búsqueda.")
+    </p>
+}
+else
+{
+    <div class="table-responsive">
+        <table id="tabla-accesorios" class="table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Nombre</th>
+                    <th scope="col">Categoría</th>
+                    <th scope="col">Compatibilidad</th>
+                    <th scope="col">Cantidad disponible</th>
+                    <th scope="col">Precio</th>
+                    <th scope="col">Unidades</th>
+                    <th scope="col">Selección</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var accesorio in accesorios)
+                {
+                    <tr @key="accesorio.Id">
+                        <td>@accesorio.Nombre</td>
+                        <td>@TextosCompraAccesorio.Categoria(accesorio.Categoria)</td>
+                        <td>@accesorio.Compatibilidad</td>
+                        <td>@accesorio.CantidadDisponible</td>
+                        <td>@TextosCompraAccesorio.Precio(accesorio.Precio)</td>
+                        <td>
+                            <input id="@($"cantidad-{accesorio.Id}")" type="number" min="1"
+                                   max="@accesorio.CantidadDisponible"
+                                   aria-label="@($"Unidades de {accesorio.Nombre}")"
+                                   class="form-control form-control-sm"
+                                   value="@TextoCantidad(accesorio.Id)"
+                                   @oninput="e => cantidades[accesorio.Id] = e.Value?.ToString() ?? string.Empty" />
+                            @if (erroresCantidad.TryGetValue(accesorio.Id, out var mensaje))
+                            {
+                                @* FA 3.1: se notifica la cantidad máxima disponible *@
+                                <div id="@($"error-cantidad-{accesorio.Id}")" class="text-danger small">@mensaje</div>
+                            }
+                        </td>
+                        <td>
+                            <button id="@($"anadir-accesorio-{accesorio.Id}")" type="button"
+                                    class="btn btn-outline-primary btn-sm"
+                                    @onclick="() => Anadir(accesorio)">
+                                @(Carrito.Contiene(accesorio.Id) ? "Actualizar" : "Añadir")
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<h2>Carrito de compra</h2>
+
+@if (Carrito.Lineas.Count == 0)
+{
+    <p id="carrito-vacio">El carrito está vacío.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table id="tabla-carrito" class="table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Accesorio</th>
+                    <th scope="col">Cantidad</th>
+                    <th scope="col">Precio por unidad</th>
+                    <th scope="col">Subtotal</th>
+                    <th scope="col">Selección</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var linea in Carrito.Lineas)
+                {
+                    <tr @key="linea.Accesorio.Id">
+                        <td>@linea.Accesorio.Nombre</td>
+                        <td>@linea.Cantidad</td>
+                        <td>@TextosCompraAccesorio.Precio(linea.PrecioUnidad)</td>
+                        <td>@TextosCompraAccesorio.Precio(linea.Subtotal)</td>
+                        <td>
+                            <button id="@($"quitar-accesorio-{linea.Accesorio.Id}")" type="button"
+                                    class="btn btn-outline-danger btn-sm"
+                                    @onclick="() => Carrito.Quitar(linea.Accesorio.Id)">
+                                Quitar
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<p id="total-carrito"><strong>Total:</strong> @TextosCompraAccesorio.Precio(Carrito.Total)</p>
+
+@* FA 4: sin accesorios en el carrito no se puede continuar *@
+<button id="finalizar-compra" type="button" class="btn btn-primary"
+        disabled="@(Carrito.Lineas.Count == 0)"
+        @onclick="Finalizar">
+    Finalizar compra
+</button>
+
+@code {
+    private string nombre = "";
+    private CategoriaAccesorio? categoria;
+    private ICollection<AccesorioParaCompraDTO> accesorios = [];
+    private readonly Dictionary<int, string> cantidades = new();
+    private readonly Dictionary<int, string> erroresCantidad = new();
+    private bool cargando = true;
+    private bool sinFiltrosEnUltimaBusqueda = true;
+    private string? error;
+
+    private bool SinFiltros => sinFiltrosEnUltimaBusqueda;
+
+    protected override Task OnInitializedAsync() => CargarAccesoriosAsync();
+
+    private async Task CargarAccesoriosAsync()
+    {
+        cargando = true;
+        error = null;
+        erroresCantidad.Clear();
+        sinFiltrosEnUltimaBusqueda = string.IsNullOrWhiteSpace(nombre) && categoria is null;
+
+        try
+        {
+            accesorios = await Api.GetAccesoriosParaCompraAsync(nombre, categoria);
+            Carrito.ActualizarStock(accesorios);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException)
+        {
+            error = "No se pudo cargar el catálogo. Vuelve a pulsar Buscar para reintentar.";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private string TextoCantidad(int id)
+    {
+        if (cantidades.TryGetValue(id, out var texto))
+            return texto;
+
+        return (Carrito.Linea(id)?.Cantidad ?? 1).ToString();
+    }
+
+    private void Anadir(AccesorioParaCompraDTO accesorio)
+    {
+        erroresCantidad.Remove(accesorio.Id);
+
+        if (!int.TryParse(TextoCantidad(accesorio.Id), out var cantidad))
+        {
+            erroresCantidad[accesorio.Id] = "Introduce un número de unidades válido.";
+            return;
+        }
+
+        var mensaje = Carrito.Agregar(accesorio, cantidad);
+        if (mensaje is not null)
+            erroresCantidad[accesorio.Id] = mensaje;
+    }
+
+    private void Finalizar()
+    {
+        Carrito.AvisosStock.Clear();
+        Navigation.NavigateTo("/comprasaccesorios/crear");
+    }
+}
