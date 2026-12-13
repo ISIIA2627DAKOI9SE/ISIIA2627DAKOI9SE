@@ -1,4 +1,3 @@
-
 using AppForSEII.API.Controllers;
 using AppForSEII.API.DTOs.CompraModelo3DDTOs;
 using AppForSEII.API.Models;
@@ -96,8 +95,6 @@ public class ComprasModelo3DCreatePurchaseController_test
         var result = await _controller.CreatePurchase(compraDTO);
         var fechaDespues = DateTime.UtcNow;
 
-        var fechaDespues = DateTime.UtcNow;
-
         // Assert
         var createdResult =
             Assert.IsType<CreatedAtActionResult>(result);
@@ -149,11 +146,6 @@ public class ComprasModelo3DCreatePurchaseController_test
 
         Assert.Equal(201, createdResult.StatusCode);
 
-        var lineasEsperadas = new List<LineaCompraModeloDetailDTO>
-        {
-            new LineaCompraModeloDetailDTO(
-                1, "Dragon Medieval", "Miniaturas",
-                FormatoModelo3D.STL, 2, 9.99m, 19.98m),
 
         Assert.InRange(
             actualDTO.FechaCompra,
@@ -310,27 +302,6 @@ public class ComprasModelo3DCreatePurchaseController_test
             result,
             "No puede incluir el mismo modelo dos veces.");
 
-        Assert.Empty(_context.ComprasModelo3Ds);
-    }
-
-    // PRUEBA: No se permite incluir el mismo modelo dos veces.
-    [Fact]
-    public async Task CreatePurchase_ModeloDuplicado_DevuelveBadRequest()
-    {
-        // Arrange
-        var lineas = new List<LineaCompraModeloForCreateDTO>
-        {
-            new LineaCompraModeloForCreateDTO(1, 2),
-            new LineaCompraModeloForCreateDTO(1, 1)
-        };
-
-        var compraDTO = CreateValidDTO(lineas: lineas);
-
-        // Act
-        var result = await _controller.CreatePurchase(compraDTO);
-
-        // Assert
-        Assert.IsType<BadRequestObjectResult>(result);
         Assert.Empty(_context.ComprasModelo3Ds);
     }
 
