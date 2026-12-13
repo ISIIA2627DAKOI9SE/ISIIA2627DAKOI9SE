@@ -39,14 +39,12 @@ public class CrearReserva_PO : PageObject
 
     public void Confirmar()
     {
-        WaitForBeingClickable(_confirmarBy);
-        _driver.FindElement(_confirmarBy).Click();
+        Pulsar(_confirmarBy);
     }
 
     public void ModificarSeleccion()
     {
-        WaitForBeingClickable(_modificarSeleccionBy);
-        _driver.FindElement(_modificarSeleccionBy).Click();
+        Pulsar(_modificarSeleccionBy);
     }
 
     public List<string> DuracionesDisponibles(string impresora)
@@ -78,6 +76,22 @@ public class CrearReserva_PO : PageObject
     {
         WaitForBeingVisible(_totalBy);
         return _driver.FindElement(_totalBy).Text.Contains(total);
+    }
+
+    //si Blazor está recolocando la página, otro elemento puede tapar el botón un instante:
+    //se reintenta el clic hasta que se pueda pulsar (máximo 30 segundos)
+    private void Pulsar(By botonBy)
+    {
+        WaitForBeingClickable(botonBy);
+        var wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(30));
+        wait.IgnoreExceptionTypes(typeof(ElementClickInterceptedException), typeof(StaleElementReferenceException));
+        wait.Until(d =>
+        {
+            IWebElement boton = d.FindElement(botonBy);
+            ((IJavaScriptExecutor)d).ExecuteScript("arguments[0].scrollIntoView({block: 'center'});", boton);
+            boton.Click();
+            return true;
+        });
     }
 
     private static By SelectorDuracion(string impresora) =>
