@@ -1,4 +1,3 @@
-
 using AppForSEII.API.Data;
 using AppForSEII.API.Models;
 using AppForSEII.API.DTOs.CompraModelo3DDTOs;
@@ -14,303 +13,145 @@ public class ComprasModelo3DController : ControllerBase
     private readonly ApplicationDbContext _context;
     private readonly ILogger<ComprasModelo3DController> _logger;
 
-    public ComprasModelo3DController(
-        ApplicationDbContext context,
-        ILogger<ComprasModelo3DController> logger)
+    public ComprasModelo3DController(ApplicationDbContext context, ILogger<ComprasModelo3DController> logger)
     {
         _context = context;
         _logger = logger;
     }
 
-    private BadRequestObjectResult ValidationError(
-        string campo,
-        string mensaje)
-    {
-        ModelState.AddModelError(campo, mensaje);
-        return BadRequest(new ValidationProblemDetails(ModelState));
-    }
-
-    // GET SELECT
     [HttpGet]
     [Route("[action]")]
-    [ProducesResponseType(typeof(IList<Modelo3DForPurchaseDTO>), 200)]
-    public async Task<IActionResult> GetModelsForPurchase(
-        string? nombre,
-        string? categoria)
+    [ProducesResponseType(typeof(IList<Modelo3DForPurchaseDTO>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetModelsForPurchase(string? nombre, string? categoria)
     {
-        var modelos = _context.Modelo3Ds.AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(nombre))
-        {
-            modelos = modelos.Where(m =>
-                m.Nombre.Contains(nombre));
-        }
-
-        if (!string.IsNullOrWhiteSpace(categoria))
-        {
-            modelos = modelos.Where(m =>
-                m.Categoria == categoria);
-        }
-
-        var resultado = await modelos
+        var modelos = await _context.Modelo3Ds
+            .Where(m => (string.IsNullOrEmpty(nombre) || m.Nombre.Contains(nombre))
+                && (string.IsNullOrEmpty(categoria) || m.Categoria == categoria))
             .OrderBy(m => m.Id)
-            .Select(m => new Modelo3DForPurchaseDTO(
-                m.Id,
-                m.Nombre,
-                m.Categoria,
-                m.Formato,
-                m.Precio,
-                m.LicenciasModelo3D
-                    .OrderBy(l => l.Id)
-                    .Select(l => l.Nombre)
-                    .ToList()
-            ))
+            .Select(m => new Modelo3DForPurchaseDTO(m.Id, m.Nombre, m.Categoria, m.Formato, m.Precio,
+                m.LicenciasModelo3D.OrderBy(l => l.Id).Select(l => l.Nombre).ToList()))
             .ToListAsync();
 
-        if (resultado.Count == 0)
-        {
-            _logger.LogInformation(
-                "No se encontraron modelos 3D.");
-        }
-
-        return Ok(resultado);
+        return Ok(modelos);
     }
 
-    // GET DETAILS
     [HttpGet]
     [Route("[action]/{id}")]
-    [ProducesResponseType(typeof(CompraModelo3DDetailDTO), 200)]
-    [ProducesResponseType(404)]
+    [ProducesResponseType(typeof(CompraModelo3DDetailDTO), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetPurchase(int id)
     {
         var compra = await _context.ComprasModelo3Ds
-            .AsNoTracking()
-            .Include(c => c.LineasCompraModelo)
-                .ThenInclude(l => l.Modelo3D)
-            .FirstOrDefaultAsync(c => c.Id == id);
+            .Where(c => c.Id == id)
+            .Include(c => c.LineasCompraModelo) //join con LineasCompraModelo
+                .ThenInclude(l => l.Modelo3D) //y después con Modelo3D
+            .Select(c => new CompraModelo3DDetailDTO(c.Id, c.FechaCompra, c.NombreCliente,
+                c.ApellidosCliente, c.CorreoElectronico, c.DireccionFacturacion, c.Descripcion,
+                c.PrecioTotal, c.MetodoPago,
+                c.LineasCompraModelo
+                    .OrderBy(l => l.Modelo3DId)
+                    .Select(l => new LineaCompraModeloDetailDTO(l.Modelo3D.Id, l.Modelo3D.Nombre,
+                        l.Modelo3D.Categoria, l.Modelo3D.Formato, l.CantidadLicencias,
+                        l.PrecioUnidad, l.Subtotal)).ToList()))
+            .FirstOrDefaultAsync();
 
         if (compra == null)
         {
-            _logger.LogInformation(
-                "No se encontró la compra con Id {Id}", id);
-
+            _logger.LogError($"Error: la compra con id {id} no existe");
             return NotFound();
         }
 
-        var lineas = compra.LineasCompraModelo
-            .OrderBy(l => l.Modelo3D.Id)
-            .Select(l => new LineaCompraModeloDetailDTO(
-                l.Modelo3D.Id,
-                l.Modelo3D.Nombre,
-                l.Modelo3D.Categoria,
-                l.Modelo3D.Formato,
-                l.CantidadLicencias,
-                l.PrecioUnidad,
-                l.Subtotal
-            ))
-            .ToList();
-
-        var resultado = new CompraModelo3DDetailDTO(
-            compra.Id,
-            compra.FechaCompra,
-            compra.NombreCliente,
-            compra.ApellidosCliente,
-            compra.CorreoElectronico,
-            compra.DireccionFacturacion,
-            compra.Descripcion,
-            compra.PrecioTotal,
-            compra.MetodoPago,
-            lineas
-        );
-
-        return Ok(resultado);
+        return Ok(compra);
     }
 
-    // POST CREATE
     [HttpPost]
     [Route("[action]")]
-    [ProducesResponseType(typeof(CompraModelo3DDetailDTO), 201)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), 400)]
-    public async Task<IActionResult> CreatePurchase(
-        [FromBody] CompraModelo3DForCreateDTO? compraDTO)
+    [ProducesResponseType(typeof(CompraModelo3DDetailDTO), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreatePurchase(CompraModelo3DForCreateDTO compraDTO)
     {
-        // Validar el cuerpo de la petición.
-        if (compraDTO == null)
-        {
-            return ValidationError(
-                "Compra",
-                "Debe introducir los datos de la compra.");
-        }
-
-        // Validar los datos obligatorios.
+        //las validaciones de CompraModelo3DForCreateDTO ya se comprueban antes de ejecutar el método
         if (string.IsNullOrWhiteSpace(compraDTO.NombreCliente))
-        {
-            return ValidationError(
-                nameof(compraDTO.NombreCliente),
-                "El nombre del cliente es obligatorio.");
-        }
+            ModelState.AddModelError("NombreCliente", "El nombre del cliente es obligatorio.");
 
         if (string.IsNullOrWhiteSpace(compraDTO.ApellidosCliente))
-        {
-            return ValidationError(
-                nameof(compraDTO.ApellidosCliente),
-                "Los apellidos del cliente son obligatorios.");
-        }
+            ModelState.AddModelError("ApellidosCliente", "Los apellidos del cliente son obligatorios.");
 
         if (string.IsNullOrWhiteSpace(compraDTO.CorreoElectronico))
-        {
-            return ValidationError(
-                nameof(compraDTO.CorreoElectronico),
-                "El correo electrónico es obligatorio.");
-        }
+            ModelState.AddModelError("CorreoElectronico", "El correo electrónico es obligatorio.");
 
         if (string.IsNullOrWhiteSpace(compraDTO.DireccionFacturacion))
-        {
-            return ValidationError(
-                nameof(compraDTO.DireccionFacturacion),
-                "La dirección de facturación es obligatoria.");
-        }
+            ModelState.AddModelError("DireccionFacturacion", "La dirección de facturación es obligatoria.");
 
-        // Validar el método de pago.
-        if (!Enum.IsDefined(compraDTO.MetodoPago) ||
-            compraDTO.MetodoPago == MetodoPago.Bizum)
-        {
-            return ValidationError(
-                nameof(compraDTO.MetodoPago),
-                "El método de pago debe ser TarjetaCredito o PayPal.");
-        }
+        if (compraDTO.MetodoPago != MetodoPago.TarjetaCredito && compraDTO.MetodoPago != MetodoPago.PayPal)
+            ModelState.AddModelError("MetodoPago", "El método de pago debe ser TarjetaCredito o PayPal.");
 
-        // Comprobar que el carrito contiene modelos.
-        if (compraDTO.Lineas == null ||
-            compraDTO.Lineas.Count == 0)
-        {
-            return ValidationError(
-                nameof(compraDTO.Lineas),
-                "Debe seleccionar al menos un modelo 3D.");
-        }
+        if (compraDTO.Lineas.Count == 0)
+            ModelState.AddModelError("Lineas", "Debe seleccionar al menos un modelo 3D.");
 
-        // Comprobar cantidades positivas.
-        if (compraDTO.Lineas.Any(l =>
-            l == null || l.CantidadLicencias <= 0))
-        {
-            return ValidationError(
-                nameof(compraDTO.Lineas),
-                "Las cantidades de licencias deben ser positivas.");
-        }
+        if (compraDTO.Lineas.Any(l => l.CantidadLicencias <= 0))
+            ModelState.AddModelError("Lineas", "Las cantidades de licencias deben ser positivas.");
 
-        // Evitar modelos repetidos.
-        var ids = compraDTO.Lineas
-            .Select(l => l.Modelo3DId)
-            .ToList();
-
+        var ids = compraDTO.Lineas.Select(l => l.Modelo3DId).ToList();
         if (ids.Distinct().Count() != ids.Count)
-        {
-            return ValidationError(
-                nameof(compraDTO.Lineas),
-                "No puede incluir el mismo modelo dos veces.");
-        }
+            ModelState.AddModelError("Lineas", "No puede incluir el mismo modelo dos veces.");
 
-        // Recuperar los modelos desde la base de datos.
-        var modelos = await _context.Modelo3Ds
+        if (ModelState.ErrorCount > 0)
+            return BadRequest(new ValidationProblemDetails(ModelState));
+
+        var modelos = _context.Modelo3Ds
             .Where(m => ids.Contains(m.Id))
-            .ToListAsync();
-
-        if (modelos.Count != ids.Count)
-        {
-            return ValidationError(
-                nameof(compraDTO.Lineas),
-                "Alguno de los modelos seleccionados no existe.");
-        }
-
-        // Calcular el total utilizando los precios reales.
-        decimal precioTotal = 0m;
-
-        foreach (var lineaDTO in compraDTO.Lineas)
-        {
-            var modelo = modelos.Single(m =>
-                m.Id == lineaDTO.Modelo3DId);
-
-            precioTotal +=
-                modelo.Precio * lineaDTO.CantidadLicencias;
-        }
-
-        // Crear la compra.
-        var compra = new CompraModelo3D(
-            0,
-            DateTime.UtcNow,
-            compraDTO.NombreCliente.Trim(),
-            compraDTO.ApellidosCliente.Trim(),
-            compraDTO.CorreoElectronico.Trim(),
-            compraDTO.DireccionFacturacion.Trim(),
-            compraDTO.Descripcion?.Trim() ?? "",
-            precioTotal,
-            compraDTO.MetodoPago
-        );
-
-        // Crear y asociar las líneas.
-        foreach (var lineaDTO in compraDTO.Lineas)
-        {
-            var modelo = modelos.Single(m =>
-                m.Id == lineaDTO.Modelo3DId);
-
-            decimal precioUnidad = modelo.Precio;
-
-            decimal subtotal =
-                precioUnidad * lineaDTO.CantidadLicencias;
-
-            var linea = new LineaCompraModelo(
-                0,
-                lineaDTO.CantidadLicencias,
-                precioUnidad,
-                subtotal
-            );
-
-            linea.Modelo3D = modelo;
-            linea.CompraModelo3D = compra;
-
-            compra.LineasCompraModelo.Add(linea);
-        }
-
-        // Guardar la compra.
-        _context.ComprasModelo3Ds.Add(compra);
-
-        await _context.SaveChangesAsync();
-
-        _logger.LogInformation(
-            "Compra de modelos 3D creada con Id {Id}",
-            compra.Id);
-
-        // Construir las líneas del DTO de respuesta.
-        var lineasResultado = compra.LineasCompraModelo
-            .OrderBy(l => l.Modelo3D.Id)
-            .Select(l => new LineaCompraModeloDetailDTO(
-                l.Modelo3D.Id,
-                l.Modelo3D.Nombre,
-                l.Modelo3D.Categoria,
-                l.Modelo3D.Formato,
-                l.CantidadLicencias,
-                l.PrecioUnidad,
-                l.Subtotal
-            ))
             .ToList();
 
-        var resultado = new CompraModelo3DDetailDTO(
-            compra.Id,
-            compra.FechaCompra,
-            compra.NombreCliente,
-            compra.ApellidosCliente,
-            compra.CorreoElectronico,
-            compra.DireccionFacturacion,
-            compra.Descripcion,
-            compra.PrecioTotal,
-            compra.MetodoPago,
-            lineasResultado
-        );
+        var compra = new CompraModelo3D(0, DateTime.Now, compraDTO.NombreCliente,
+            compraDTO.ApellidosCliente, compraDTO.CorreoElectronico, compraDTO.DireccionFacturacion,
+            compraDTO.Descripcion, 0m, compraDTO.MetodoPago);
 
-        return CreatedAtAction(
-            nameof(GetPurchase),
-            new { id = compra.Id },
-            resultado
-        );
+        var lineasDetalle = new List<LineaCompraModeloDetailDTO>();
+
+        foreach (var item in compraDTO.Lineas.OrderBy(l => l.Modelo3DId))
+        {
+            Modelo3D? modelo = modelos.FirstOrDefault(m => m.Id == item.Modelo3DId);
+            //si el modelo no está en la base de datos
+            if (modelo == null)
+            {
+                ModelState.AddModelError("Lineas", "Alguno de los modelos seleccionados no existe.");
+            }
+            else
+            {
+                decimal subtotal = modelo.Precio * item.CantidadLicencias;
+                var linea = new LineaCompraModelo(0, item.CantidadLicencias, modelo.Precio, subtotal);
+                linea.Modelo3D = modelo;
+                compra.LineasCompraModelo.Add(linea);
+
+                lineasDetalle.Add(new LineaCompraModeloDetailDTO(modelo.Id, modelo.Nombre,
+                    modelo.Categoria, modelo.Formato, item.CantidadLicencias, modelo.Precio, subtotal));
+            }
+        }
+        compra.PrecioTotal = compra.LineasCompraModelo.Sum(l => l.Subtotal);
+
+        //si algún modelo no existe
+        if (ModelState.ErrorCount > 0)
+            return BadRequest(new ValidationProblemDetails(ModelState));
+
+        _context.Add(compra);
+
+        try
+        {
+            //se guardan la compra y sus líneas
+            await _context.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex.Message);
+            return Conflict("Error" + ex.Message);
+        }
+
+        var detalle = new CompraModelo3DDetailDTO(compra.Id, compra.FechaCompra, compra.NombreCliente,
+            compra.ApellidosCliente, compra.CorreoElectronico, compra.DireccionFacturacion,
+            compra.Descripcion, compra.PrecioTotal, compra.MetodoPago, lineasDetalle);
+
+        return CreatedAtAction("GetPurchase", new { id = compra.Id }, detalle);
     }
 }
