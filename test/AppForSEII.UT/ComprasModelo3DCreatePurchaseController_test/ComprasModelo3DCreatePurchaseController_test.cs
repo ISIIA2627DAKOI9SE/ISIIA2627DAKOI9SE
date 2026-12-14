@@ -74,12 +74,15 @@ public class ComprasModelo3DCreatePurchaseController_test
 
         Assert.Equal(400, badRequest.StatusCode);
 
+        
         var problem = Assert.IsType<ValidationProblemDetails>(
             badRequest.Value);
 
+        var resultado = problem.Errors.Values.SelectMany(messages => messages);
+
         Assert.Contains(
             expectedMessage,
-            problem.Errors.Values.SelectMany(messages => messages)
+            resultado
         );
     }
 
@@ -170,6 +173,24 @@ public class ComprasModelo3DCreatePurchaseController_test
         AssertValidationError(
             result,
             "Debe introducir los datos de la compra.");
+
+        Assert.Empty(_context.ComprasModelo3Ds);
+    }
+
+    //PRUEBA EXAMEN
+    [Fact]
+    public async Task CreatePurchase_ApellidoNoValido_DevuelveBadRequest()
+    {
+        //Arrange
+        var compraDTO = CreateValidDTO(apellidos:"G");
+
+        // Act
+        var result = await _controller.CreatePurchase(compraDTO);
+
+        // Assert
+        AssertValidationError(
+            result,
+            "¡Error! El apellido es demasiado corto");
 
         Assert.Empty(_context.ComprasModelo3Ds);
     }

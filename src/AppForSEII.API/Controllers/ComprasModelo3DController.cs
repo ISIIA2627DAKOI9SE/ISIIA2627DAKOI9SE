@@ -141,6 +141,10 @@ public class ComprasModelo3DController : ControllerBase
                 "Compra",
                 "Debe introducir los datos de la compra.");
         }
+        if (compraDTO.ApellidosCliente.Length<2)
+        {
+            return ValidationError(nameof(compraDTO.ApellidosCliente),"¡Error! El apellido es demasiado corto");
+        }
 
         // Validar los datos obligatorios.
         if (string.IsNullOrWhiteSpace(compraDTO.NombreCliente))
