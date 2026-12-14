@@ -32,12 +32,19 @@
                @bind="categoria" />
     </div>
 
-    <div class="col-md-2 d-flex align-items-end">
-        <button id="buscar-modelos" class="btn btn-primary"
-                @onclick="CargarModelos">
-            Buscar
-        </button>
-    </div>
+    <div class="col-md-2 d-flex align-items-end gap-2">
+    <button id="buscar-modelos"
+            class="btn btn-primary"
+            @onclick="CargarModelos">
+        Buscar
+    </button>
+
+    <button id="limpiar-filtros"
+            class="btn btn-outline-secondary"
+            @onclick="LimpiarFiltros">
+        Limpiar
+    </button>
+</div>
 </div>
 
 @if (cargando)
@@ -116,7 +123,8 @@ else
                                    type="number"
                                    min="1"
                                    class="form-control cantidad"
-                                   @bind="linea.Cantidad" />
+                                   value="@linea.Cantidad"
+                            @onchange="(e) => ActualizarCantidad(linea, e)" />
                         </td>
                         <td>@Precio(linea.Modelo.Precio * linea.Cantidad)</td>
                         <td>
@@ -241,30 +249,38 @@ else
     {
         await CargarModelos();
     }
-
     private async Task CargarModelos()
-    {
-        cargando = true;
-        error = null;
-
-        try
-        {
-            var resultado = await Api.GetModelsForPurchaseAsync(
-                nombre, categoria);
-
-            modelos = resultado.ToList();
-        }
-        catch (Exception ex)
 {
-    error = $"{ex.GetType().Name}: {ex.Message}";
+    cargando = true;
+    error = null;
+
+    try
+    {
+        var resultado = await Api.GetModelsForPurchaseAsync(
+            nombre.Trim(), categoria.Trim());
+
+        modelos = resultado.ToList();
+    }
+    catch (Exception ex) when (ex is ApiException or HttpRequestException)
+    {
+        modelos.Clear();
+        error = "No se pudieron cargar los modelos 3D. Inténtalo de nuevo.";
+    }
+    finally
+    {
+        cargando = false;
+    }
 }
 
-        finally
-        {
-            cargando = false;
-        }
-    }
+    
 
+    private async Task LimpiarFiltros()
+{
+    nombre = "";
+    categoria = "";
+
+    await CargarModelos();
+}
     private void AnadirModelo(Modelo3DForPurchaseDTO modelo)
     {
         if (!carrito.Any(x => x.Modelo.Id == modelo.Id))
@@ -276,6 +292,20 @@ else
             });
         }
     }
+    private void ActualizarCantidad(LineaCarrito linea, ChangeEventArgs e)
+{
+    if (int.TryParse(e.Value?.ToString(), out int cantidad)
+        && cantidad > 0)
+    {
+        linea.Cantidad = cantidad;
+        error = null;
+    }
+    else
+    {
+        linea.Cantidad = 1;
+        error = "La cantidad de licencias debe ser positiva.";
+    }
+}
 
     private void EliminarModelo(LineaCarrito linea)
     {
