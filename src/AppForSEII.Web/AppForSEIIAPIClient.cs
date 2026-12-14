@@ -639,8 +639,8 @@ namespace AppForSEII.Web.API
 
                     var urlBuilder_ = new System.Text.StringBuilder();
                     if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
-                    // Operation Path: "GetModelsForPurchase"
-                    urlBuilder_.Append("GetModelsForPurchase");
+                    // Operation Path: "api/ComprasModelo3D/GetModelsForPurchase"
+                    urlBuilder_.Append("api/ComprasModelo3D/GetModelsForPurchase");
                     urlBuilder_.Append('?');
                     if (nombre != null)
                     {
@@ -730,8 +730,8 @@ namespace AppForSEII.Web.API
 
                     var urlBuilder_ = new System.Text.StringBuilder();
                     if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
-                    // Operation Path: "GetPurchase/{id}"
-                    urlBuilder_.Append("GetPurchase/");
+                    // Operation Path: "api/ComprasModelo3D/GetPurchase/{id}"
+                    urlBuilder_.Append("api/ComprasModelo3D/GetPurchase/");
                     urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
 
                     PrepareRequest(client_, request_, urlBuilder_);
@@ -819,8 +819,8 @@ namespace AppForSEII.Web.API
 
                     var urlBuilder_ = new System.Text.StringBuilder();
                     if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
-                    // Operation Path: "CreatePurchase"
-                    urlBuilder_.Append("CreatePurchase");
+                    // Operation Path: "api/ComprasModelo3D/CreatePurchase"
+                    urlBuilder_.Append("api/ComprasModelo3D/CreatePurchase");
 
                     PrepareRequest(client_, request_, urlBuilder_);
 

@@ -36,7 +36,7 @@ public class Modelo3DForPurchaseDTO
             && Categoria == other.Categoria
             && Formato == other.Formato
             && Precio == other.Precio
-            && Licencias.SequenceEqual(other.Licencias);
+            && (Licencias ?? new List<string>()).SequenceEqual(other.Licencias ?? new List<string>());
     }
 
     public override int GetHashCode()
@@ -49,7 +49,7 @@ public class Modelo3DForPurchaseDTO
         hash.Add(Formato);
         hash.Add(Precio);
 
-        foreach (var licencia in Licencias)
+        foreach (var licencia in Licencias ?? new List<string>())
         {
             hash.Add(licencia);
         }

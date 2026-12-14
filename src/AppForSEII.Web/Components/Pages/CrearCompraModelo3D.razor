@@ -5,7 +5,7 @@
 @using Microsoft.Extensions.Configuration
 @attribute [Authorize]
 @rendermode InteractiveServer
-@inject CompraModelo3DAPIClient Api
+@inject IAppForSEIIAPIClient Api
 @inject NavigationManager Navigation
 
 <h1>Crear compra de modelos 3D</h1>
@@ -53,7 +53,7 @@
 }
 else if (modelos.Count == 0)
 {
-    <p>No se encontraron modelos 3D.</p>
+    <p id="sin-modelos">No se encontraron modelos 3D.</p>
 }
 else
 {
@@ -207,7 +207,7 @@ else
     <button id="confirmar-compra"
             type="submit"
             class="btn btn-success"
-            disabled="@enviando">
+            disabled="@(enviando || carrito.Count == 0)">
 
         @(enviando ? "Procesando compra..." : "Confirmar compra")
 
