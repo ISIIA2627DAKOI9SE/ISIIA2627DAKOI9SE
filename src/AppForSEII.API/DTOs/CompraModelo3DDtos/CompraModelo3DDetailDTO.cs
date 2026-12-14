@@ -44,7 +44,7 @@ public class CompraModelo3DDetailDTO
     {
         return obj is CompraModelo3DDetailDTO other
             && Id == other.Id
-            && FechaCompra == other.FechaCompra
+            && CompararFechas(FechaCompra, other.FechaCompra)
             && NombreCliente == other.NombreCliente
             && ApellidosCliente == other.ApellidosCliente
             && CorreoElectronico == other.CorreoElectronico
@@ -52,7 +52,14 @@ public class CompraModelo3DDetailDTO
             && Descripcion == other.Descripcion
             && PrecioTotal == other.PrecioTotal
             && MetodoPago == other.MetodoPago
-            && Lineas.SequenceEqual(other.Lineas);
+            && (Lineas ?? new List<LineaCompraModeloDetailDTO>())
+                .SequenceEqual(other.Lineas ?? new List<LineaCompraModeloDetailDTO>());
+    }
+
+    //la fecha la pone el servidor: se admite un margen de 1 minuto
+    private static bool CompararFechas(DateTime fecha1, DateTime fecha2)
+    {
+        return (fecha1 - fecha2).Duration() < TimeSpan.FromMinutes(1);
     }
 
     public override int GetHashCode()
@@ -60,7 +67,6 @@ public class CompraModelo3DDetailDTO
         var hash = new HashCode();
 
         hash.Add(Id);
-        hash.Add(FechaCompra);
         hash.Add(NombreCliente);
         hash.Add(ApellidosCliente);
         hash.Add(CorreoElectronico);
@@ -69,7 +75,7 @@ public class CompraModelo3DDetailDTO
         hash.Add(PrecioTotal);
         hash.Add(MetodoPago);
 
-        foreach (var linea in Lineas)
+        foreach (var linea in Lineas ?? new List<LineaCompraModeloDetailDTO>())
         {
             hash.Add(linea);
         }
