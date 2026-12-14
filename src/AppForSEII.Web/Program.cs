@@ -6,6 +6,8 @@ using AppForSEII.Web.Components;
 using AppForSEII.Web.Components.Account;
 using AppForSEII.Web.Data;
 using AppForSEII.Web.API;
+using Microsoft.Data.Sqlite;
+using System.Data.Common;
 
 
 
@@ -40,12 +42,10 @@ string? connection2Database = builder.Configuration.GetValue(typeof(string), "DB
 //https://learn.microsoft.com/en-us/aspnet/core/fundamentals/environments?source=recommendations&view=aspnetcore-7.0
 switch (connection2Database) {
     case "SQLite":
-        var _connection = new SqliteConnection("Filename=:memory:");
-        //connection in case a persistent database is required
-        //DbConnection _connection = new SqliteConnection("Data Source=Application.db;Cache=Shared");
-        _connection.Open();
-        builder.Services.AddDbContext<ApplicationDbContext>(opt => opt.UseSqlite(_connection));
-        break;
+    DbConnection _connection = new SqliteConnection("Data Source=Application.db;Cache=Shared");
+    _connection.Open();
+    builder.Services.AddDbContext<ApplicationDbContext>(opt => opt.UseSqlite(_connection));
+    break;;
 
     case "AzureSQL":
         builder.Services.AddDbContext<ApplicationDbContext>(opt =>
@@ -79,6 +79,7 @@ string? URI2API = builder.Configuration.GetValue(typeof(string), "AppForSEIIAPIC
 builder.Services.AddScoped<AppForSEIIAPIClient>(_ => new AppForSEIIAPIClient(new HttpClient()) { BaseUrl = URI2API });
 builder.Services.AddScoped<IAppForSEIIAPIClient>(sp => sp.GetRequiredService<AppForSEIIAPIClient>());
 builder.Services.AddScoped<AppForSEII.Web.ReservaStateContainer>();
+builder.Services.AddScoped<AppForSEII.Web.CompraModelo3DAPIClient>();
 
 var app = builder.Build();
 
