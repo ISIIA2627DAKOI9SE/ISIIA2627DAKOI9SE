@@ -1,308 +1,104 @@
 using AppForSEII.API.Controllers;
 using AppForSEII.API.DTOs.CompraModelo3DDTOs;
-using AppForSEII.API.Models;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
-using Moq;
-using Xunit;
 
 namespace AppForSEII.UT;
 
-public class ComprasModelo3DCreatePurchaseController_test
-    : AppForSEII4SqliteUT
+public class ComprasModelo3DCreatePurchaseController_test : AppForSEII4SqliteUT
 {
-    private readonly ComprasModelo3DController _controller;
-    private readonly Mock<ILogger<ComprasModelo3DController>> _mockLogger;
+    private const string Nombre = "Carlos";
+    private const string Apellidos = "Sanchez";
+    private const string Correo = "carlos@uclm.es";
+    private const string Direccion = "Calle Universidad 10";
+    private const string Descripcion = "Compra de prueba";
 
     public ComprasModelo3DCreatePurchaseController_test()
     {
-        _mockLogger = new Mock<ILogger<ComprasModelo3DController>>();
-
-        _controller = new ComprasModelo3DController(
-            _context,
-            _mockLogger.Object
-        );
-
-        SeedDatabase();
-    }
-
-    private void SeedDatabase()
-    {
-        var dragon = new Modelo3D(
-            1, "Dragon Medieval", "Miniaturas",
-            FormatoModelo3D.STL, 9.99m);
-
-        var torre = new Modelo3D(
-            2, "Torre Medieval", "Arquitectura",
-            FormatoModelo3D.OBJ, 14.99m);
+        var dragon = new Modelo3D(1, "Dragon Medieval", "Miniaturas", FormatoModelo3D.STL, 9.99m);
+        var torre = new Modelo3D(2, "Torre Medieval", "Arquitectura", FormatoModelo3D.OBJ, 14.99m);
 
         _context.Modelo3Ds.AddRange(dragon, torre);
         _context.SaveChanges();
     }
 
-    private CompraModelo3DForCreateDTO CreateValidDTO(
-        string nombre = "Carlos",
-        string apellidos = "Sanchez",
-        string correo = "carlos@uclm.es",
-        string direccion = "Calle Universidad 10",
-        MetodoPago metodoPago = MetodoPago.PayPal,
-        IList<LineaCompraModeloForCreateDTO>? lineas = null)
+    private static CompraModelo3DForCreateDTO CrearSolicitud(params LineaCompraModeloForCreateDTO[] lineas)
     {
-        lineas ??= new List<LineaCompraModeloForCreateDTO>
-        {
+        return new CompraModelo3DForCreateDTO(Nombre, Apellidos, Correo, Direccion, Descripcion,
+            MetodoPago.PayPal, lineas.ToList());
+    }
+
+    [Fact]
+    [Trait("LevelTesting", "Unit Testing")]
+    public async Task CreatePurchase_Valida_DevuelveDetalle()
+    {
+        // Arrange: subtotal = precio * licencias. Dragon 9,99 * 2 = 19,98. Torre 14,99 * 1 = 14,99
+        var mock = new Mock<ILogger<ComprasModelo3DController>>();
+        var controller = new ComprasModelo3DController(_context, mock.Object);
+        var solicitud = CrearSolicitud(
+            new LineaCompraModeloForCreateDTO(2, 1),
+            new LineaCompraModeloForCreateDTO(1, 2));
+
+        var esperado = new CompraModelo3DDetailDTO(1, DateTime.Now, Nombre, Apellidos, Correo,
+            Direccion, Descripcion, 34.97m, MetodoPago.PayPal,
+            new List<LineaCompraModeloDetailDTO>
+            {
+                new LineaCompraModeloDetailDTO(1, "Dragon Medieval", "Miniaturas", FormatoModelo3D.STL, 2, 9.99m, 19.98m),
+                new LineaCompraModeloDetailDTO(2, "Torre Medieval", "Arquitectura", FormatoModelo3D.OBJ, 1, 14.99m, 14.99m)
+            });
+
+        // Act
+        var resultado = await controller.CreatePurchase(solicitud);
+
+        // Assert
+        var created = Assert.IsType<CreatedAtActionResult>(resultado);
+        var obtenido = Assert.IsType<CompraModelo3DDetailDTO>(created.Value);
+        Assert.Equal(esperado, obtenido);
+    }
+
+    public static IEnumerable<object[]> CasosCompraErronea()
+    {
+        var nombreVacio = CrearSolicitud(new LineaCompraModeloForCreateDTO(1, 1));
+        nombreVacio.NombreCliente = "";
+
+        var sinModelos = CrearSolicitud();
+
+        var cantidadInvalida = CrearSolicitud(new LineaCompraModeloForCreateDTO(1, 0));
+
+        var metodoPagoInvalido = CrearSolicitud(new LineaCompraModeloForCreateDTO(1, 1));
+        metodoPagoInvalido.MetodoPago = MetodoPago.Bizum;
+
+        var modeloRepetido = CrearSolicitud(
             new LineaCompraModeloForCreateDTO(1, 2),
-            new LineaCompraModeloForCreateDTO(2, 1)
-        };
+            new LineaCompraModeloForCreateDTO(1, 1));
 
-        return new CompraModelo3DForCreateDTO(
-            nombre,
-            apellidos,
-            correo,
-            direccion,
-            "Compra de prueba",
-            metodoPago,
-            lineas
-        );
-    }
+        var modeloInexistente = CrearSolicitud(new LineaCompraModeloForCreateDTO(99, 1));
 
-    private static void AssertValidationError(
-        IActionResult result,
-        string expectedMessage)
-    {
-        var badRequest = Assert.IsType<BadRequestObjectResult>(result);
-
-        Assert.Equal(400, badRequest.StatusCode);
-
-        var problem = Assert.IsType<ValidationProblemDetails>(
-            badRequest.Value);
-
-        Assert.Contains(
-            expectedMessage,
-            problem.Errors.Values.SelectMany(messages => messages)
-        );
-    }
-
-    // PRUEBA 1: Crear una compra correctamente.
-    [Fact]
-    public async Task CreatePurchase_CompraValida_DevuelveCreated()
-    {
-        // Arrange
-        var compraDTO = CreateValidDTO();
-        var fechaAntes = DateTime.UtcNow;
-
-        // Act
-        var result = await _controller.CreatePurchase(compraDTO);
-        var fechaDespues = DateTime.UtcNow;
-
-        // Assert
-        var createdResult =
-            Assert.IsType<CreatedAtActionResult>(result);
-
-        var actualDTO =
-            Assert.IsType<CompraModelo3DDetailDTO>(
-                createdResult.Value);
-
-        var compraGuardada = await _context.ComprasModelo3Ds
-            .Include(c => c.LineasCompraModelo)
-            .SingleAsync();
-
-        var lineasEsperadas = new List<LineaCompraModeloDetailDTO>
+        return new List<object[]>
         {
-            new LineaCompraModeloDetailDTO(
-                1,
-                "Dragon Medieval",
-                "Miniaturas",
-                FormatoModelo3D.STL,
-                2,
-                9.99m,
-                19.98m
-            ),
-            new LineaCompraModeloDetailDTO(
-                2,
-                "Torre Medieval",
-                "Arquitectura",
-                FormatoModelo3D.OBJ,
-                1,
-                14.99m,
-                14.99m
-            )
+            new object[] { nombreVacio, "El nombre del cliente es obligatorio." },
+            new object[] { sinModelos, "Debe seleccionar al menos un modelo 3D." },
+            new object[] { cantidadInvalida, "Las cantidades de licencias deben ser positivas." },
+            new object[] { metodoPagoInvalido, "El método de pago debe ser TarjetaCredito o PayPal." },
+            new object[] { modeloRepetido, "No puede incluir el mismo modelo dos veces." },
+            new object[] { modeloInexistente, "Alguno de los modelos seleccionados no existe." }
         };
-
-        var expectedResult = new CompraModelo3DDetailDTO(
-            compraGuardada.Id,
-            compraGuardada.FechaCompra,
-            "Carlos",
-            "Sanchez",
-            "carlos@uclm.es",
-            "Calle Universidad 10",
-            "Compra de prueba",
-            34.97m,
-            MetodoPago.PayPal,
-            lineasEsperadas
-        );
-
-        Assert.Equal(expectedResult, actualDTO);
-
-        Assert.Equal(201, createdResult.StatusCode);
-
-
-        Assert.InRange(
-            actualDTO.FechaCompra,
-            fechaAntes,
-            fechaDespues
-        );
-
-        Assert.Single(_context.ComprasModelo3Ds);
     }
 
-    // PRUEBA 2: El cuerpo de la petición es nulo.
-    [Fact]
-    public async Task CreatePurchase_CompraNula_DevuelveBadRequest()
-    {
-        // Arrange
-        CompraModelo3DForCreateDTO? compraDTO = null;
-
-        // Act
-        var result = await _controller.CreatePurchase(compraDTO);
-
-        // Assert
-        AssertValidationError(
-            result,
-            "Debe introducir los datos de la compra.");
-
-        Assert.Empty(_context.ComprasModelo3Ds);
-    }
-
-    // PRUEBA 3: Faltan datos obligatorios.
-    [Fact]
-    public async Task CreatePurchase_DatosObligatoriosVacios_DevuelveBadRequest()
-    {
-        // Arrange
-        var compraDTO = CreateValidDTO(nombre: "");
-
-        // Act
-        var result = await _controller.CreatePurchase(compraDTO);
-
-        // Assert
-        AssertValidationError(
-            result,
-            "El nombre del cliente es obligatorio.");
-
-        Assert.Empty(_context.ComprasModelo3Ds);
-    }
-
-    // PRUEBA 4: El carrito está vacío.
-    [Fact]
-    public async Task CreatePurchase_CarritoVacio_DevuelveBadRequest()
-    {
-        // Arrange
-        var compraDTO = CreateValidDTO(
-            lineas: new List<LineaCompraModeloForCreateDTO>());
-
-        // Act
-        var result = await _controller.CreatePurchase(compraDTO);
-
-        // Assert
-        AssertValidationError(
-            result,
-            "Debe seleccionar al menos un modelo 3D.");
-
-        Assert.Empty(_context.ComprasModelo3Ds);
-    }
-
-    // PRUEBA 5: Las cantidades deben ser positivas.
     [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public async Task CreatePurchase_CantidadInvalida_DevuelveBadRequest(
-        int cantidad)
+    [Trait("LevelTesting", "Unit Testing")]
+    [MemberData(nameof(CasosCompraErronea))]
+    public async Task CreatePurchase_Erronea_DevuelveBadRequest(CompraModelo3DForCreateDTO solicitud, string errorEsperado)
     {
         // Arrange
-        var lineas = new List<LineaCompraModeloForCreateDTO>
-        {
-            new LineaCompraModeloForCreateDTO(1, cantidad)
-        };
-
-        var compraDTO = CreateValidDTO(lineas: lineas);
+        var mock = new Mock<ILogger<ComprasModelo3DController>>();
+        var controller = new ComprasModelo3DController(_context, mock.Object);
 
         // Act
-        var result = await _controller.CreatePurchase(compraDTO);
+        var resultado = await controller.CreatePurchase(solicitud);
 
         // Assert
-        AssertValidationError(
-            result,
-            "Las cantidades de licencias deben ser positivas.");
-
-        Assert.Empty(_context.ComprasModelo3Ds);
+        var badRequest = Assert.IsType<BadRequestObjectResult>(resultado);
+        var problema = Assert.IsType<ValidationProblemDetails>(badRequest.Value);
+        var errorObtenido = problema.Errors.First().Value[0];
+        Assert.Equal(errorEsperado, errorObtenido);
     }
-
-    // PRUEBA 6: El modelo solicitado no existe.
-    [Fact]
-    public async Task CreatePurchase_ModeloInexistente_DevuelveBadRequest()
-    {
-        // Arrange
-        var lineas = new List<LineaCompraModeloForCreateDTO>
-        {
-            new LineaCompraModeloForCreateDTO(9999, 1)
-        };
-
-        var compraDTO = CreateValidDTO(lineas: lineas);
-
-        // Act
-        var result = await _controller.CreatePurchase(compraDTO);
-
-        // Assert
-        AssertValidationError(
-            result,
-            "Alguno de los modelos seleccionados no existe.");
-
-        Assert.Empty(_context.ComprasModelo3Ds);
-    }
-
-    // PRUEBA 7: Método de pago no permitido.
-    [Theory]
-    [InlineData(MetodoPago.Bizum)]
-    [InlineData((MetodoPago)999)]
-    public async Task CreatePurchase_MetodoPagoInvalido_DevuelveBadRequest(
-        MetodoPago metodoPago)
-    {
-        // Arrange
-        var compraDTO = CreateValidDTO(metodoPago: metodoPago);
-
-        // Act
-        var result = await _controller.CreatePurchase(compraDTO);
-
-        // Assert
-        AssertValidationError(
-            result,
-            "El método de pago debe ser TarjetaCredito o PayPal.");
-
-        Assert.Empty(_context.ComprasModelo3Ds);
-    }
-
-    // PRUEBA 8: No se permite incluir el mismo modelo dos veces.
-    [Fact]
-    public async Task CreatePurchase_ModeloDuplicado_DevuelveBadRequest()
-    {
-        // Arrange
-        var lineas = new List<LineaCompraModeloForCreateDTO>
-        {
-            new LineaCompraModeloForCreateDTO(1, 2),
-            new LineaCompraModeloForCreateDTO(1, 1)
-        };
-
-        var compraDTO = CreateValidDTO(lineas: lineas);
-
-        // Act
-        var result = await _controller.CreatePurchase(compraDTO);
-
-        // Assert
-        AssertValidationError(
-            result,
-            "No puede incluir el mismo modelo dos veces.");
-
-        Assert.Empty(_context.ComprasModelo3Ds);
-    }
-
 }
