@@ -32,12 +32,19 @@
                @bind="categoria" />
     </div>
 
-    <div class="col-md-2 d-flex align-items-end">
-        <button id="buscar-modelos" class="btn btn-primary"
-                @onclick="CargarModelos">
-            Buscar
-        </button>
-    </div>
+    <div class="col-md-2 d-flex align-items-end gap-2">
+    <button id="buscar-modelos"
+            class="btn btn-primary"
+            @onclick="CargarModelos">
+        Buscar
+    </button>
+
+    <button id="limpiar-filtros"
+            class="btn btn-outline-secondary"
+            @onclick="LimpiarFiltros">
+        Limpiar
+    </button>
+</div>
 </div>
 
 @if (cargando)
@@ -265,6 +272,13 @@ else
         }
     }
 
+    private async Task LimpiarFiltros()
+{
+    nombre = "";
+    categoria = "";
+
+    await CargarModelos();
+}
     private void AnadirModelo(Modelo3DForPurchaseDTO modelo)
     {
         if (!carrito.Any(x => x.Modelo.Id == modelo.Id))
