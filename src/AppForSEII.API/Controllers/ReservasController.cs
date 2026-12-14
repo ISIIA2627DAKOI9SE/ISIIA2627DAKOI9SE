@@ -67,6 +67,10 @@ public class ReservasController : ControllerBase
         var cliente = _context.Clientes.FirstOrDefault(c => c.UserName == reservaCrear.ClienteUserName);
         if (cliente == null)
             ModelState.AddModelError("ClienteUserName", "El usuario indicado no está registrado como cliente.");
+       
+        if (reservaCrear.DireccionFacturacion.StartsWith("C/"))
+            ModelState.AddModelError("DireccionFacturacion", "¡Error! La dirección de facturación no puede contener abreviaturas.");   
+        
 
         if (ModelState.ErrorCount > 0)
             return BadRequest(new ValidationProblemDetails(ModelState));
