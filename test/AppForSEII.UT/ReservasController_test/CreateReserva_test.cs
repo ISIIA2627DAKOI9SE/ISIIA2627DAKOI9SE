@@ -113,6 +113,10 @@ public class CreateReserva_test : AppForSEII4SqliteUT
         var impresoraInexistente = CrearSolicitud(
             new LineaReservaCrearDTO(99, TiempoReserva.UnaHora));
 
+         var direccionAbreviada = CrearSolicitud(
+            new LineaReservaCrearDTO(1, TiempoReserva.UnaHora));
+        direccionAbreviada.DireccionFacturacion = "C/ Mayor 5";
+
         return new List<object[]>
         {
             new object[] { sinLineas, "Debes seleccionar al menos una impresora." },
@@ -120,7 +124,8 @@ public class CreateReserva_test : AppForSEII4SqliteUT
             new object[] { tiempoInvalido, "El tiempo de reserva no es válido." },
             new object[] { impresoraRepetida, "No puedes incluir la misma impresora más de una vez." },
             new object[] { clienteNoRegistrado, "El usuario indicado no está registrado como cliente." },
-            new object[] { impresoraInexistente, "La impresora con identificador 99 ya no existe." }
+            new object[] { impresoraInexistente, "La impresora con identificador 99 ya no existe." },
+            new object[] { direccionAbreviada, "¡Error! La dirección de facturación no puede contener abreviaturas." }
         };
     }
 
