@@ -183,4 +183,49 @@ public class ReservarImpresoras3D_UIT : UC_UIT
         Assert.Equal(duracionesEsperadas, duraciones);
         Assert.True(crearReserva.CheckTotal(Precio(14m)));
     }
+
+
+[Fact]
+[Trait("LevelTesting", "Funcional Testing")]
+public void RI_ReservaImpresoraYBorrar()
+{
+//Arrange
+var lineasEsperadas = new List<string[]>  {
+new string[] { prusa, prusaModelo, prusaTipo, prusaDescripcion, "1 hora", Precio(0.25m), Precio(8m), Precio(8.25m) },
+};
+
+//Act
+InitialStepsForReservarImpresoras_UIT();
+
+seleccion.Filtrar("Elegoo", "Todos");
+seleccion.Anadir(elegoo);
+
+System.Threading.Thread.Sleep(1000);
+
+seleccion.Filtrar("", "Filamento");
+seleccion.Anadir(prusa);
+
+System.Threading.Thread.Sleep(1000);
+
+
+
+seleccion.Reservar();
+
+System.Threading.Thread.Sleep(1000);
+
+crearReserva.ModificarSeleccion();
+
+seleccion.Quitar(elegoo);
+seleccion.Reservar();
+System.Threading.Thread.Sleep(1000);
+
+crearReserva.RellenarDatos(nombre, apellidos, direccion, "Bizum");
+crearReserva.Confirmar();
+
+//Assert
+Assert.True(detalle.CheckDetalleReserva($"{nombre} {apellidos}", direccion, "Bizum", Precio(8.25m)),
+"Error: los datos de la reserva no son los esperados");
+Assert.True(detalle.CheckListaImpresoras(lineasEsperadas),
+"Error: las impresoras reservadas no son las esperadas");
+}
 }

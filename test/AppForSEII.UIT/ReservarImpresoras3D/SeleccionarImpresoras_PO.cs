@@ -35,6 +35,7 @@ public class SeleccionarImpresoras_PO : PageObject
 
         Pulsar(_buscarBy);
         //esperamos 2 segundos a que se recargue la tabla con la respuesta de la API
+        _driver.FindElement(_filtroNombreBy).Clear();
         System.Threading.Thread.Sleep(2000);
     }
 
