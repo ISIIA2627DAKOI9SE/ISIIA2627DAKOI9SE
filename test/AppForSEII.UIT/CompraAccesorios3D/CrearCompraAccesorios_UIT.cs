@@ -273,6 +273,27 @@ public sealed class CrearCompraAccesorios_UIT(ITestOutputHelper output) : UC_UIT
         Assert.True(Seleccion.PuedeFinalizar());
     }
 
+    [Fact]
+    [Trait("Caso", "CAC-010")]
+    public void CAC_010_FiltrarAñadirFiltrarAñadirNuevoEliminarPrimero(){
+        AbrirCatalogoConSesion();
+        Seleccion.Buscar("","Herramientas");
+        Seleccion.Anadir(Alicate,2);
+        Seleccion.LeerCarrito(1);
+        Seleccion.Buscar("espátula","Todas");
+        Seleccion.LeerCatalogo(2);
+        Seleccion.Anadir(Espatula,1);
+        Seleccion.LeerCarrito(2);
+        Seleccion.FinalizarCompra();
+        Confirmacion.ModificarAccesorios();
+        Seleccion.Quitar(Alicate);
+        Seleccion.FinalizarCompra();
+        Confirmacion.Rellenar(DatosCliente);
+        Confirmacion.ConfirmarYPagar();
+        Assert.Equal(new LineaCompraVisible(Espatula,"Herramientas","Universal",1,5.90m,5.90m),Assert.Single(Confirmacion.LeerLineas(1)));
+        Assert.Equal(5.9m, Detalle.Total());
+    }
+
     // utilidades
     private void AbrirCatalogoConSesion(Uri? url = null, bool desdeMenu = true)
     {
