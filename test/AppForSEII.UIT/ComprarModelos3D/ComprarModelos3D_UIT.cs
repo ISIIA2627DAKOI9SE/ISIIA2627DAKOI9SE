@@ -170,4 +170,43 @@ public class ComprarModelos3D_UIT : UC_UIT
         //Assert: 9,99 € x 3 licencias
         Assert.True(datosCompra.CheckTotal(Precio(29.97m)));
     }
+    [Fact]
+    [Trait("LevelTesting", "Funcional Testing")]
+    public void CM_PruebaSprint3()
+    {
+        //Arrange
+        var lineasEsperadas = new List<string[]> {
+            new string[] { torre, torreCategoria, torreFormato, "1", Precio(14.99m), Precio(14.99m) },
+        };
+
+        //Act
+        InitialStepsForComprarModelos3D_UIT();
+        seleccion.Filtrar("Dragon","");
+        seleccion.Anadir(dragon);
+
+        _driver.FindElement(By.Id("filtro-nombre")).SendKeys(Keys.Control+"a");
+        _driver.FindElement(By.Id("filtro-nombre")).SendKeys(Keys.Backspace);
+
+        System.Threading.Thread.Sleep(1000);
+
+        seleccion.Filtrar("","Arquitectura");
+        seleccion.Anadir(torre);
+
+        System.Threading.Thread.Sleep(1000);
+
+        seleccion.Eliminar(dragon);
+        datosCompra.RellenarDatos(nombre, apellidos, correo, direccion, descripcion, "PayPal");
+        datosCompra.Confirmar();
+
+        //Assert
+        Assert.True(detalle.CheckDetalleCompra($"{nombre} {apellidos}", correo, "PayPal", Precio(14.99m)),
+            "Error: los datos de la compra no son los esperados");
+        Assert.True(detalle.CheckListaModelos(lineasEsperadas),
+            "Error: los modelos comprados no son los esperados");
+
+
+    }
+
+
+
 }
